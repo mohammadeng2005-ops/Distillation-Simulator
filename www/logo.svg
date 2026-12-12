@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500">
+<g fill="none" stroke="#064b49" stroke-width="24" stroke-linecap="round" stroke-linejoin="round">
+<path d="M115 58h90M150 96v125M150 96h150"/>
+<rect x="290" y="55" width="260" height="82" rx="40"/>
+<path d="M325 87h190M325 112h190M550 96h40q28 0 28 28v26"/>
+<circle cx="150" cy="330" r="120"/>
+<path d="M150 210v-90"/>
+</g>
+<path d="M52 330h196a98 98 0 0 1-196 0Z" fill="#064b49"/>
+<path d="M640 190c-19 28-33 45-33 65a33 33 0 0 0 66 0c0-20-14-37-33-65Z" fill="#f2a900"/>
+<text x="720" y="430" font-family="Arial,Helvetica,sans-serif" font-size="220" font-weight="700" fill="#064b49">Distill</text>
+</svg>
