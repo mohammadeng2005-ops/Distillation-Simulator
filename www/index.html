@@ -1,0 +1,679 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="المهندس محمد عبدالله الصالح">
+<meta name="theme-color" content="#0F3D6B">
+<title>Equilibrium-Stage Distillation Simulator</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:#0b1118;color:#dbe6f0}
+header{padding:10px 18px;background:linear-gradient(90deg,#10253b,#1b3a5c);border-bottom:2px solid #e3b40f;display:flex;justify-content:space-between;align-items:center}
+h1{font-size:18px;margin:0}small{color:#9fb3c8}
+.wrap{display:flex;gap:12px;padding:12px}.side{width:310px;flex:none;background:#111c28;border:1px solid #243649;border-radius:8px;padding:12px}
+.main{flex:1;min-width:0}.side h3{margin:10px 0 6px;font-size:13px;color:#e3b40f;text-transform:uppercase;letter-spacing:.5px}
+.cr{display:flex;align-items:center;gap:6px;font-size:13px;margin:3px 0}.cr span{flex:1}.cr input[type=number]{width:62px}
+input,select{background:#0b1118;color:#e6eef7;border:1px solid #2b4259;border-radius:4px;padding:4px 6px;font-size:13px;width:100%}
+.row{display:flex;gap:8px;align-items:center;margin:4px 0;font-size:12.5px}.row label{width:130px;flex:none;color:#b7c8d9}
+button{background:#1e5fa8;color:#fff;border:0;border-radius:5px;padding:8px 12px;cursor:pointer;font-weight:600;margin:3px 3px 0 0}button:hover{background:#2a76cc}button.o{background:#b9770e}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}.tab{padding:8px 14px;background:#142233;border:1px solid #243649;border-radius:6px 6px 0 0;cursor:pointer;font-size:13px}.tab.on{background:#1e5fa8;border-color:#2a76cc}
+.pane{display:none}canvas{width:100%;background:#0f1620;border:1px solid #243649;border-radius:6px;display:block}
+table{border-collapse:collapse;width:100%;font-size:12.5px;margin:8px 0}td,th{border:1px solid #243649;padding:4px 8px;text-align:right}th{background:#16293d;color:#e3b40f}td:first-child,th:first-child{text-align:left}
+#kpi{font-family:monospace;font-size:12px;background:#050a05;color:#39ff6a;padding:8px;border-radius:6px;margin:8px 0}.g{color:#39ff6a}.rd{color:#ff5252}
+#log{font-size:12px;color:#e3b40f;margin-top:6px;min-height:16px}a{color:#6cb6ff}li{margin:5px 0;font-size:13px}.warn{background:#2a2108;border:1px solid #6b5412;padding:8px;border-radius:6px;font-size:12.5px;margin:8px 0}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}@media(max-width:1000px){.wrap{flex-direction:column}.side{width:auto}.grid3{grid-template-columns:1fr}}
+input[type=checkbox]{width:auto;flex:none}.cr{flex-wrap:nowrap}.cr span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}@media(max-width:700px){.cr input[type=number]{width:74px}.tab{padding:7px 9px;font-size:12px}header{flex-direction:column;align-items:flex-start;gap:4px}.row label{width:105px}}
+[dir=rtl] canvas,[dir=rtl] input[type=number],[dir=rtl] table#vt{direction:ltr}[dir=rtl] input[type=number]{text-align:left}#kpi{unicode-bidi:plaintext}#lang{background:#e3b40f;color:#111}[dir=rtl] .tab{font-size:13px}body{font-family:Segoe UI,Tahoma,Arial,sans-serif}
+[lang=ar] .l-en{display:none}[lang=en] .l-ar{display:none}.pre{background:#2d4a2d}.pre:hover{background:#3d6a3d}
+</style></head><body>
+<header><div><h1>Equilibrium-Stage Distillation Simulator &mdash; Petrochemical Engineering</h1><small>PR EOS for K-values; simplified enthalpy &bull; MESH equations &bull; FUG shortcut &bull; DCS-style plant view</small></div><div><small>Student project &bull; steady-state, equilibrium stages</small> <button id="lang">EN</button></div></header>
+<div id="credit" style="margin:6px 12px 0;padding:6px 12px;background:#10253b;border:1px solid #243649;border-radius:6px;font-size:13.5px;color:#e3b40f;font-weight:600" data-ar="إعداد: المهندس محمد عبدالله الصالح">Prepared by: المهندس محمد عبدالله الصالح</div>
+<div class="warn" style="margin:8px 12px 0" data-ar="أداة تعليمية لاستكشاف التقطير بالمراحل المتزنة؛ غير مخصصة للتصميم أو قرارات المصانع.">Educational tool for exploring equilibrium-stage distillation; not for design or plant decisions.</div>
+<div class="wrap"><div class="side">
+<h3>Presets</h3><div><button class="pre" data-k="bt">Benzene-Toluene</button><button class="pre" data-k="pe">n-Pentane / n-Hexane</button><button class="pre" data-k="he">n-Hexane / n-Heptane</button></div>
+<h3>Feed components (mole frac.)</h3><div id="compbox"></div>
+<div class="row"><label>Feed (kmol/h)</label><input id="F" type="number" value="360"></div>
+<div class="row"><label>Pressure (kPa)</label><input id="P" type="number" value="101.325"></div>
+<div class="row"><label>Feed quality q</label><input id="q" type="number" step="0.1" value="1"></div>
+<h3>FUG shortcut (initial design)</h3>
+<div class="row"><label>Light key</label><select id="lk"></select></div><div class="row"><label>Heavy key</label><select id="hk"></select></div>
+<div class="row"><label>Recovery key</label><input id="rl" type="number" step="0.001" value="0.99"></div><div class="row"><label>R / Rmin</label><input id="rf" type="number" step="0.05" value="1.3"></div>
+<button id="fug" class="o">Estimate N, R, D/F</button>
+<h3>Column specifications</h3>
+<div class="row"><label>Stages (incl. reboiler)</label><input id="N" type="number" value="23"></div><div class="row"><label>Feed stage</label><input id="fs" type="number" value="12"></div>
+<small data-ar="ترقيم المراحل هنا: المراحل 1…N هي الصواني ثم المرجل (المرحلة N = المرجل)، والمكثف الكلي منفصل ولا يُعدّ. في DWSIM وAspen: المرحلة 1 = المكثف والمرحلة الأخيرة = المرجل، لذا أدخل هناك N+1 مرحلة ومرحلة التغذية +1." style="color:#9fb3c8;display:block;margin:2px 0 6px">Stage numbering here: stages 1…N are the trays and then the reboiler (stage N = reboiler); the total condenser is separate and not counted. In DWSIM/Aspen, stage 1 = condenser and the last stage = reboiler, so enter N+1 stages and feed stage +1 there.</small>
+<div class="row"><label>Reflux ratio R</label><input id="R" type="number" step="0.01" value="1.71"></div>
+<div class="row"><label>Enthalpy model</label><select id="enth"><option value="simple">Simplified (default)</option><option value="pr">PR departure functions</option></select></div>
+<div class="row"><label>Specification</label><select id="spec"><option value="df">Distillate / feed (D/F)</option><option value="purity">Distillate purity (selected light key)</option></select></div>
+<div class="row"><label>D / F</label><input id="DF" type="number" step="0.01" value="0.5"></div>
+<div class="row" id="purrow" style="display:none"><label>Target x_D</label><input id="pur" type="number" step="0.001" value="0.99"></div>
+<button id="go">Run simulation</button><button id="swp">Reflux sweep</button><button id="csv" class="o">Export CSV</button><div id="log"></div>
+</div><div class="main">
+<div class="tabs"><div class="tab on" data-p="pl">Plant view (DCS)</div><div class="tab" data-p="pp">Profiles</div><div class="tab" data-p="pm">McCabe-Thiele</div><div class="tab" data-p="pw">Sensitivity</div><div class="tab" data-p="pv">Validation</div><div class="tab" data-p="ps">Sources</div><div class="tab" data-p="p3">3D view</div></div>
+<div id="kpi"></div>
+<div class="pane" id="p3"><div style="margin-bottom:6px"><button id="b3orb" class="o">Orbit view</button><button id="b3walk">Walk mode</button><button id="b3reset">Reset view</button> <label style="font-size:13px"><input type="checkbox" id="s3lab" checked style="width:auto"> Stream values</label></div><canvas id="c3d" width="1400" height="820" style="touch-action:none;cursor:grab"></canvas><small data-ar="في وضع التجول: حرّك بمفاتيح W A S D أو الأسهم أو عصا التحكم على الشاشة، واسحب للنظر، وواجه أي معدة لقراءة قيمها الحية. في العرض الدوّار: اسحب بالفأرة (أو بإصبعك) لتدوير المشهد، وبعجلة الفأرة للتقريب والتبعيد، وانقر مرتين لتفعيل الدوران التلقائي. انقر على أي معدة لعرض بطاقتها وتفاصيلها. العمود مفتوح من الأمام لعرض الصواني وألوانها حسب الحرارة.">Drag to rotate, wheel to zoom, double-click for auto-rotate. The column is cut open in front to show the trays, colored by temperature.</small></div>
+<div class="pane" id="pl" style="display:block"><canvas id="plant" width="1400" height="900"></canvas><small data-ar="مرّر الفأرة فوق نافذة العمود لقراءة بيانات كل مرحلة (الحرارة والتدفقات والتراكيب). الألوان تمثل حرارة الصواني.">Move the mouse over the column window to read each stage (T, V, L, x, y). Colors show tray temperature.</small><table id="sum"></table></div>
+<div class="pane" id="pp"><small data-ar="ترقيم المراحل: 1 = أول صينية تحت المكثف الكلي، وN = المرجل." style="display:block;margin-bottom:6px;color:#9fb3c8">Stage numbering: 1 = first tray below the total condenser, N = reboiler.</small><div class="grid3"><canvas id="c1" width="460" height="400"></canvas><canvas id="c2" width="460" height="400"></canvas><canvas id="c3" width="460" height="400"></canvas></div></div>
+<div class="pane" id="pm"><canvas id="c4" width="700" height="560" style="max-width:700px"></canvas><div id="mtinfo" class="warn"></div></div>
+<div class="pane" id="pw"><div class="grid3" style="grid-template-columns:1fr 1fr"><canvas id="c6" width="640" height="420"></canvas><canvas id="c7" width="640" height="420"></canvas></div><small data-ar="اضغط Reflux sweep لإعادة حل العمود عند 0.6 إلى 2.4 ضعف نسبة الارتجاع الحالية.">Press "Reflux sweep" (re-solves the column at 0.6x to 2.4x of the current reflux ratio).</small></div>
+<div class="pane" id="pv"><h3>1. Model vs experimental VLE data</h3><canvas id="c5" width="640" height="460" style="max-width:640px"></canvas><table id="vt"></table><h3>2. Model vs published Aspen Plus RadFrac design</h3><table id="vcase"></table><div class="warn" style="font-size:12.5px" data-ar="تغذية المقال خليط ثنائي الطور (كسر البخار 0.5)، لذلك استُخدمت q = 0.5. لا يذكر المقال طريقة عدّ المراحل؛ والفرق بين 39 و40 مرحلة في النتيجة أقل من 0.001% وزنًا. نقاء 99.9% المعلن يخص مخطط المقال بمضخة حرارية، لذلك المقارنة المكافئة الوحيدة هي هدف التصميم 99.5% وزنًا.">The paper feeds a two-phase mixture (vapor fraction 0.5), so q = 0.5 is used. The paper does not state its stage-counting convention; 39 versus 40 stages changes the result by less than 0.001 wt%. The 99.9 wt% purities refer to the paper's heat-pump flowsheet, so the only like-for-like check is the 99.5 wt% design target.</div>
+<h3>3. Comparison with DWSIM (free, open-source simulator)</h3>
+<div class="warn" data-ar="حالة المقارنة مع DWSIM: لم تُنفَّذ بعد، وهي مدرجة ضمن العمل المستقبلي. لا توجد نتائج DWSIM في هذا المشروع؛ الجدول أدناه فارغ ليُملأ عند تشغيل الحالة.">DWSIM comparison status: not yet run; it is listed as future work. No DWSIM results are included in this project; the table below is left empty to be filled when the case is run.</div>
+<p style="font-size:13px" data-ar="حالة المرجع: بنزين/تولوين 50/50، تغذية 360 كمول/ساعة سائل مشبع (q = 1)، ضغط 101.325 كيلوباسكال، مكثف كلي، نسبة ارتجاع 1.71، D/F = 0.5 (مقطّر 180 كمول/ساعة)، ومعادلة Peng-Robinson في البرنامجين. في هذا المشروع: <b>23 مرحلة (صواني + المرجل) وتغذية في المرحلة 12</b>. في DWSIM يُعدّ المكثف المرحلة 1 والمرجل المرحلة الأخيرة، لذلك أدخل هناك <b>24 مرحلة وتغذية في المرحلة 13</b> لتكون المقارنة عادلة. شغّل الحالة في DWSIM واكتب نتائجه في الجدول ليحسب التطبيق نسبة الخطأ تلقائيًا (تُحفظ القيم في متصفحك). حرارة القمة في DWSIM هي مرحلة المكثف، وهنا هي أول صينية.">Reference case: benzene/toluene 50/50, 360 kmol/h saturated liquid (q = 1), 101.325 kPa, total condenser, R = 1.71, D/F = 0.5 (distillate 180 kmol/h), Peng-Robinson in both programs. In this project: <b>23 stages (trays + reboiler), feed on stage 12</b>. DWSIM numbers the condenser as stage 1 and the reboiler as the last stage, so enter <b>24 stages and feed stage 13</b> there for a like-for-like comparison. Run the case in DWSIM, type its results below and the % error is computed automatically (values are kept in your browser). DWSIM's top temperature is the condenser stage, while this tool reports the first tray.</p>
+<table id="dw"></table><div id="dwnote" class="warn"></div>
+<h3>4. Enthalpy check: heat of vaporization at the normal boiling point (PR vs NIST)</h3><table id="hv"></table>
+<div class="warn" data-ar="هذه المقارنات تخص الديناميكا الحرارية (بيانات تجريبية) وتصميم عمود منشورًا واحدًا. المحاكي <b>لم</b> يُقارن ببيانات مصنع يعمل فعليًا، وهو نموذج مستقر زمنيًا بمراحل مثالية (بلا كفاءة صواني أو هيدروليكا أو ديناميكا).">These checks compare thermodynamics (experimental data) and one published column design. The simulator has <b>not</b> been compared with data from an operating plant, and it is an ideal-stage steady-state model (no tray efficiency, hydraulics or dynamics).</div></div>
+<div class="pane" id="ps">
+<div class="l-en"><h3>Data and equations with a directly verifiable source</h3><ul><li><b>Critical temperature, critical pressure, acentric factor</b>: Table S2 of the supporting information, Energy &amp; Fuels 2020 (Tc and Pc taken from NIST according to the SI; the source of the acentric factors is not stated there) &mdash; <a href="https://pubs.acs.org/doi/suppl/10.1021/acs.energyfuels.0c01803/suppl_file/ef0c01803_si_001.pdf" target="_blank">open source</a>.</li><li><b>Normal boiling point and enthalpy of vaporization at the boiling point</b> (Majer &amp; Svoboda, 1985, as listed by NIST): <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C71432&Mask=4" target="_blank">benzene</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C108883&Mask=4" target="_blank">toluene</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C109660&Mask=4" target="_blank">n-pentane</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C110543&Mask=4" target="_blank">n-hexane</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C142825&Mask=4" target="_blank">n-heptane</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C111659&Mask=4" target="_blank">n-octane</a>.</li><li><b>Liquid heat capacity at 298.15 K</b> (NIST condensed-phase data): <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C71432&Mask=2" target="_blank">benzene</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C108883&Mask=2" target="_blank">toluene</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C109660&Mask=2" target="_blank">n-pentane</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C110543&Mask=2" target="_blank">n-hexane</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C142825&Mask=2" target="_blank">n-heptane</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C111659&Mask=2" target="_blank">n-octane</a>.</li><li><b>Ideal-gas heat capacity</b> (used only in the optional PR-departure enthalpy model; quadratic fits to the NIST values between 273 and 600 K, maximum fit error 0.8 J/mol/K): <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C71432&Mask=1" target="_blank">benzene</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C108883&Mask=1" target="_blank">toluene</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C109660&Mask=1" target="_blank">n-pentane</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C110543&Mask=1" target="_blank">n-hexane</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C142825&Mask=1" target="_blank">n-heptane</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C111659&Mask=1" target="_blank">n-octane</a>.</li><li><b>Peng-Robinson equation and alpha function</b>: original paper <a href="https://doi.org/10.1021/i160057a011" target="_blank">Ind. Eng. Chem. Fundam. 15 (1976) 59-64</a>; alpha-function form <a href="https://www.scielo.br/j/aabc/a/ktJ3DLP77hJhtxDt4jMqGPp/?lang=en" target="_blank">An. Acad. Bras. Cienc. (SciELO)</a>; a, b, A, B forms <a href="https://courses.ems.psu.edu/png520/m11_p2.html" target="_blank">Penn State PNG 520</a>.</li><li><b>Experimental benzene-toluene VLE at atmospheric pressure</b>: Michishita, Arai &amp; Saito (1971), “Vapor-Liquid Equilibria of Hydrocarbons at Atmospheric Pressure”, <i>Kagaku Kogaku Ronbunshu</i>, 35(1), Table 8, pp. 111–113. The 21 measured (T, x, y) points used in this validation are transcribed from <a href="https://www.jstage.jst.go.jp/article/kakoronbunshu1953/35/1/35_1_111/_pdf" target="_blank">the original journal PDF</a>.</li><li><b>Published Aspen RadFrac benzene-toluene design</b> (40 stages, feed 26, D/F 0.5, R 2.1, feed vapor fraction 0.5, design target 99.5 wt%): <a href="https://iopscience.iop.org/article/10.1088/1757-899X/778/1/012159/pdf" target="_blank">IOP Conf. Ser.: Mater. Sci. Eng. 778 (2020) 012159</a>. A second case in the <a href="https://pubs.acs.org/doi/suppl/10.1021/acs.iecr.0c00983/suppl_file/ie0c00983_si_001.pdf" target="_blank">Ind. Eng. Chem. Res. SI, Table S1</a> does not state the column pressure, so it is not used.</li></ul>
+<h3>DWSIM (comparison program)</h3><ul><li><a href="https://dwsim.org/index.php/download/" target="_blank">DWSIM download page</a> (free, open source; Windows, Linux, macOS).</li><li><a href="https://dwsim.org/help/main/24-unit-operations.html" target="_blank">DWSIM unit operations help</a> (column model, stage numbering) and the <a href="https://dwsim.org/tutorials/en/intermediate/01-distillation-column.html" target="_blank">distillation column tutorial</a>.</li><li>Cite the DWSIM version number and the date you ran the case.</li></ul>
+<h3>Textbook source for the methods without a link</h3><ul><li>J. D. Seader, E. J. Henley and D. K. Roper, <i>Separation Process Principles</i>, Wiley. Used for: the MESH equations and their simultaneous (Newton-type) solution, the Fenske-Underwood-Gilliland shortcut with the Molokanov fit of the Gilliland correlation, the Wilson K-value (starting guess only), and the Watson correlation for latent heat versus temperature.</li><li>P. C. Wankat, <i>Separation Process Engineering</i>, Pearson (McCabe-Thiele construction).</li></ul>
+<h3>Known limitations</h3><ul><li>Default enthalpy: constant liquid Cp, Watson latent heat, ideal mixing. An optional enthalpy model uses PR departure functions with NIST-based ideal-gas Cp fits. Condenser and reboiler duties differ between the two models.</li><li>Binary interaction parameters are zero: suitable for hydrocarbon mixtures, not for polar or azeotropic systems.</li><li>Equilibrium stages (100 % efficiency); no hydraulics, column diameter, dynamics or control. Crude-oil pseudo-components and side draws are not implemented.</li><li>In the 3D and DCS views, valve stem motion, tank and drum levels, and equipment rotation are illustrative animations; the numbers shown come from the solved steady-state case.</li><li>No comparison with data from an operating plant has been made.</li></ul></div><div class="l-ar"><h3>بيانات ومعادلات لها مصدر يمكن التحقق منه مباشرة</h3><ul><li><b>الحرارة والضغط الحرجان والمعامل اللامركزي</b>: الجدول S2 في ملحق بحث Energy &amp; Fuels 2020 (Tc وPc من NIST بحسب الملحق؛ مصدر المعامل اللامركزي غير مذكور فيه) &mdash; <a href="https://pubs.acs.org/doi/suppl/10.1021/acs.energyfuels.0c01803/suppl_file/ef0c01803_si_001.pdf" target="_blank">افتح المصدر</a>.</li><li><b>درجة الغليان الاعتيادية وحرارة التبخر عندها</b> (Majer &amp; Svoboda، 1985، كما تعرضها NIST): <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C71432&Mask=4" target="_blank">بنزين</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C108883&Mask=4" target="_blank">تولوين</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C109660&Mask=4" target="_blank">ن-بنتان</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C110543&Mask=4" target="_blank">ن-هكسان</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C142825&Mask=4" target="_blank">ن-هبتان</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C111659&Mask=4" target="_blank">ن-أوكتان</a>.</li><li><b>السعة الحرارية للسائل عند 298.15 كلفن</b> (بيانات NIST): <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C71432&Mask=2" target="_blank">بنزين</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C108883&Mask=2" target="_blank">تولوين</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C109660&Mask=2" target="_blank">ن-بنتان</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C110543&Mask=2" target="_blank">ن-هكسان</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C142825&Mask=2" target="_blank">ن-هبتان</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C111659&Mask=2" target="_blank">ن-أوكتان</a>.</li><li><b>السعة الحرارية للغاز المثالي</b> (تُستخدم فقط في نموذج الإنثالبي الاختياري بدوال PR؛ تقريب تربيعي لقيم NIST بين 273 و600 كلفن بأقصى خطأ 0.8 جول/مول/كلفن): <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C71432&Mask=1" target="_blank">بنزين</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C108883&Mask=1" target="_blank">تولوين</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C109660&Mask=1" target="_blank">ن-بنتان</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C110543&Mask=1" target="_blank">ن-هكسان</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C142825&Mask=1" target="_blank">ن-هبتان</a>, <a href="https://webbook.nist.gov/cgi/cbook.cgi?ID=C111659&Mask=1" target="_blank">ن-أوكتان</a>.</li><li><b>معادلة Peng-Robinson ودالة ألفا</b>: البحث الأصلي <a href="https://doi.org/10.1021/i160057a011" target="_blank">Ind. Eng. Chem. Fundam. 15 (1976) 59-64</a>؛ صيغة دالة ألفا <a href="https://www.scielo.br/j/aabc/a/ktJ3DLP77hJhtxDt4jMqGPp/?lang=en" target="_blank">An. Acad. Bras. Cienc. (SciELO)</a>؛ صيغ a وb وA وB <a href="https://courses.ems.psu.edu/png520/m11_p2.html" target="_blank">Penn State PNG 520</a>.</li><li><b>بيانات التوازن التجريبية لبنزين/تولوين عند الضغط الجوي</b>: Michishita وArai وSaito (1971)، بحث “Vapor-Liquid Equilibria of Hydrocarbons at Atmospheric Pressure”، مجلة <i>Kagaku Kogaku Ronbunshu</i>، المجلد 35، العدد 1، الجدول 8، الصفحات 111–113. نقاط (T, x, y) الـ21 المستخدمة في التحقق منقولة من <a href="https://www.jstage.jst.go.jp/article/kakoronbunshu1953/35/1/35_1_111/_pdf" target="_blank">ملف البحث الأصلي</a>.</li><li><b>تصميم Aspen RadFrac منشور لبنزين/تولوين</b> (40 مرحلة، تغذية 26، D/F = 0.5، R = 2.1، كسر البخار في التغذية 0.5، هدف التصميم 99.5% وزنًا): <a href="https://iopscience.iop.org/article/10.1088/1757-899X/778/1/012159/pdf" target="_blank">IOP Conf. Ser.: Mater. Sci. Eng. 778 (2020) 012159</a>. حالة ثانية في <a href="https://pubs.acs.org/doi/suppl/10.1021/acs.iecr.0c00983/suppl_file/ie0c00983_si_001.pdf" target="_blank">ملحق Ind. Eng. Chem. Res.، الجدول S1</a> لا يذكر ضغط العمود، فلم تُستخدم.</li></ul>
+<h3>DWSIM (برنامج المقارنة)</h3><ul><li><a href="https://dwsim.org/index.php/download/" target="_blank">صفحة تنزيل DWSIM</a> (مجاني ومفتوح المصدر؛ Windows وLinux وmacOS).</li><li><a href="https://dwsim.org/help/main/24-unit-operations.html" target="_blank">مساعدة وحدات العمليات في DWSIM</a> (نموذج العمود وترقيم المراحل) و<a href="https://dwsim.org/tutorials/en/intermediate/01-distillation-column.html" target="_blank">شرح عمود التقطير</a>.</li><li>اذكر رقم إصدار DWSIM وتاريخ تشغيلك للحالة.</li></ul>
+<h3>المصدر الكتابي للطرق التي بلا رابط</h3><ul><li>J. D. Seader, E. J. Henley, D. K. Roper, <i>Separation Process Principles</i>, Wiley. يُستخدم لـ: معادلات MESH وحلها المتزامن (طريقة من نوع نيوتن)، والطريقة المختصرة Fenske-Underwood-Gilliland مع تقريب Molokanov لعلاقة Gilliland، وقيمة K بمعادلة Wilson (تخمين أولي فقط)، ومعادلة Watson للحرارة الكامنة مع درجة الحرارة.</li><li>P. C. Wankat, <i>Separation Process Engineering</i>, Pearson (رسم McCabe-Thiele).</li></ul>
+<h3>حدود النموذج</h3><ul><li>الإنثالبي الافتراضي: سعة حرارية ثابتة للسائل ومعادلة Watson للحرارة الكامنة ومزج مثالي. يوجد نموذج اختياري بدوال انحراف PR مع تقريبات السعة الحرارية للغاز المثالي المبنية على NIST. حِملا المكثف والمرجل يختلفان بين النموذجين.</li><li>معاملات التفاعل الثنائي تساوي صفرًا: مناسب لمخاليط الهيدروكربونات، لا للمخاليط القطبية أو المتآزرة.</li><li>مراحل اتزان بكفاءة 100%، بلا هيدروليكا أو قطر عمود أو ديناميكا أو تحكم. لا توجد مكونات افتراضية للخام ولا سحوبات جانبية.</li><li>في عرضي 3D وDCS، حركة ساق الصمام ومستويات الخزانات ودوران المعدات رسوم توضيحية؛ أما الأرقام المعروضة فمن حل الحالة المستقرة.</li><li>لم تتم مقارنة مع بيانات مصنع يعمل فعليًا.</li></ul></div>
+</div></div></div>
+<footer style="text-align:center;padding:14px 8px 22px;color:#9fb3c8;font-size:12.5px" data-ar="إعداد: المهندس محمد عبدالله الصالح — أداة تعليمية للتقطير بالمراحل المتزنة">Prepared by: المهندس محمد عبدالله الصالح — educational equilibrium-stage distillation tool</footer>
+<script>
+const Rg=8.314462618, Tref=298.15;
+// Tc[K], Pc[bar], omega: Energy & Fuels 2020 SI Table S2 (NIST values). Cp,L [J/mol/K @298.15K], Tb[K], dHb[kJ/mol] at Tb: NIST WebBook
+const DB={
+ "n-pentane":{Tc:469.7,Pc:33.66,w:0.251,cp:167.2,Tb:309.2,dHb:25.79,MW:72.15,cpg:[12.9059, 0.393461, -0.000110107]},
+ "n-hexane":{Tc:507.5,Pc:30.18,w:0.294,cp:195.6,Tb:341.9,dHb:28.85,MW:86.18,cpg:[7.15548, 0.510285, -0.000180892]},
+ "n-heptane":{Tc:540.1,Pc:27.27,w:0.336,cp:224.7,Tb:371.6,dHb:31.77,MW:100.20,cpg:[8.9453, 0.586832, -0.00020375]},
+ "n-octane":{Tc:568.9,Pc:24.86,w:0.377,cp:254.2,Tb:398.8,dHb:34.41,MW:114.23,cpg:[7.98202, 0.678082, -0.000243825]},
+ "benzene":{Tc:562.1,Pc:48.80,w:0.209,cp:135.7,Tb:353.3,dHb:30.72,MW:78.11,cpg:[-35.7145, 0.466835, -0.000233991]},
+ "toluene":{Tc:591.8,Pc:41.00,w:0.269,cp:157.1,Tb:383.8,dHb:33.18,MW:92.14,cpg:[-25.5997, 0.496064, -0.000206416]}
+};
+class Sys{
+ constructor(names,P_kPa){this.n=names;this.c=names.length;this.P=P_kPa/100;this.Pk=P_kPa;
+  this.p=names.map(k=>DB[k]);}
+ ab(T){const a=[],b=[];for(const p of this.p){const k=0.37464+1.54226*p.w-0.26992*p.w*p.w;
+   const al=Math.pow(1+k*(1-Math.sqrt(T/p.Tc)),2);const Pc=p.Pc*1e5;
+   a.push(0.45724*Rg*Rg*p.Tc*p.Tc/Pc*al);b.push(0.07780*Rg*p.Tc/Pc);}return[a,b];}
+ lnphi(x,T,ph){const c=this.c,P=this.P*1e5;let s=0;for(let i=0;i<c;i++)s+=Math.max(x[i],1e-14);
+  const xn=x.map(v=>Math.max(v,1e-14)/s);const[a,b]=this.ab(T);
+  const aij=[];let am=0,bm=0;const ax=new Array(c).fill(0);
+  for(let i=0;i<c;i++){aij.push([]);for(let j=0;j<c;j++){const v=Math.sqrt(a[i]*a[j]);aij[i].push(v);ax[i]+=v*xn[j];}
+   am+=xn[i]*ax[i];bm+=xn[i]*b[i];}
+  const A=am*P/(Rg*T)**2,B=bm*P/(Rg*T);
+  const roots=cubic(-(1-B),A-3*B*B-2*B,-(A*B-B*B-B*B*B)).filter(z=>z>B);
+  let Z=roots.length?(ph==='L'?Math.min(...roots):Math.max(...roots)):Math.max(B*1.01,0.01);
+  const s2=Math.SQRT2,lg=Math.log((Z+(1+s2)*B)/(Z+(1-s2)*B));
+  const ln=[];for(let i=0;i<c;i++)ln.push(b[i]/bm*(Z-1)-Math.log(Z-B)-A/(2*s2*B)*(2*ax[i]/am-b[i]/bm)*lg);
+  return{ln,Z,bm,MWm:xn.reduce((q,v,i)=>q+v*this.p[i].MW,0)};}
+ Kpr(x,y,T){const L=this.lnphi(x,T,'L').ln,V=this.lnphi(y,T,'V').ln;return L.map((v,i)=>Math.exp(v-V[i]));}
+ Kwil(T){return this.p.map(p=>p.Pc/this.P*Math.exp(5.373*(1+p.w)*(1-p.Tc/T)));}
+ dHv(i,T){const p=this.p[i];const Tr=Math.min(T/p.Tc,0.99),Trb=p.Tb/p.Tc;return p.dHb*1000*Math.pow((1-Tr)/(1-Trb),0.38);}
+ hLs(x,T){let h=0;for(let i=0;i<this.c;i++)h+=x[i]*this.p[i].cp*(T-Tref);return h;}
+ hL(x,T){return this.hm==='pr'?this.hPR(x,T,'L'):this.hLs(x,T);}
+ hV(y,T){return this.hm==='pr'?this.hPR(y,T,'V'):this.hVs(y,T);}
+ hPR(x,T,ph){const c=this.c;let s=0;for(let i=0;i<c;i++)s+=Math.max(x[i],1e-14);const xn=x.map(v=>Math.max(v,1e-14)/s);
+  const a=[],b=[],da=[];for(const p of this.p){const kap=0.37464+1.54226*p.w-0.26992*p.w*p.w,Pc=p.Pc*1e5,ac=0.45724*Rg*Rg*p.Tc*p.Tc/Pc,al=Math.pow(1+kap*(1-Math.sqrt(T/p.Tc)),2);
+   a.push(ac*al);b.push(0.07780*Rg*p.Tc/Pc);da.push(-ac*kap*Math.sqrt(al)/Math.sqrt(T*p.Tc));}
+  let am=0,bm=0,dam=0;for(let i=0;i<c;i++){bm+=xn[i]*b[i];for(let j=0;j<c;j++){const aij=Math.sqrt(a[i]*a[j]);am+=xn[i]*xn[j]*aij;dam+=xn[i]*xn[j]*0.5*aij*(da[i]/a[i]+da[j]/a[j]);}}
+  const P=this.P*1e5,A=am*P/(Rg*T)**2,B=bm*P/(Rg*T);const roots=cubic(-(1-B),A-3*B*B-2*B,-(A*B-B*B-B*B*B)).filter(z=>z>B);
+  const Z=roots.length?(ph==='L'?Math.min(...roots):Math.max(...roots)):Math.max(B*1.01,0.01);const s2=Math.SQRT2,lg=Math.log((Z+(1+s2)*B)/(Z+(1-s2)*B));
+  const dep=Rg*T*(Z-1)+(T*dam-am)/(2*s2*bm)*lg;let id=0;for(let i=0;i<c;i++){const q=this.p[i].cpg;id+=xn[i]*(q[0]*(T-Tref)+q[1]/2*(T*T-Tref*Tref)+q[2]/3*(T**3-Tref**3));}
+  return id+dep;}
+ dHvPR(i,T){const s=new Sys([this.n[i]],this.Pk);s.hm='pr';return s.hV([1],T)-s.hL([1],T);}
+ hVs(y,T){let h=this.hLs(y,T);for(let i=0;i<this.c;i++)h+=y[i]*this.dHv(i,T);return h;}
+ bubbleT(x,model){let T=350;for(let it=0;it<80;it++){let y=x.slice();let f=0,df=0;
+   const K=model==='pr'?this.Kpr(x,this._yg||x,T):this.Kwil(T);
+   const g=(TT)=>{const KK=this.Kwil(TT);return KK.reduce((s,k,i)=>s+k*x[i],0)-1;};
+   if(model!=='pr'){f=g(T);df=(g(T+0.01)-f)/0.01;const dT=-f/df;T+=Math.max(-30,Math.min(30,dT));if(Math.abs(dT)<1e-9)break;}
+   else break;}
+  if(model==='pr'){let y=x.slice();T=this.bubbleT(x,'w');
+   for(let it=0;it<60;it++){const h=(t)=>{const K=this.Kpr(x,y,t);return K.reduce((s,k,i)=>s+k*x[i],0)-1;};
+    let f=h(T),df=(h(T+0.01)-f)/0.01,dT=-f/df;T+=Math.max(-20,Math.min(20,dT));
+    const K=this.Kpr(x,y,T);let s=K.reduce((q,k,i)=>q+k*x[i],0);y=K.map((k,i)=>k*x[i]/s);if(Math.abs(dT)<1e-9)break;}
+   this._yg=y;return{T,y};}
+  return T;}
+ dewT(y,model){let T=this.bubbleT(y,'w');for(let it=0;it<60;it++){
+   const f=(t)=>this.Kwil(t).reduce((s,k,i)=>s+y[i]/k,0)-1;const v=f(T),d=(f(T+0.01)-v)/0.01;const dT=-v/d;T+=Math.max(-30,Math.min(30,dT));if(Math.abs(dT)<1e-9)break;}return T;}
+}
+function cubic(a,b,c){ // z^3+a z^2+b z+c=0, real roots
+ const p=b-a*a/3,q=2*a*a*a/27-a*b/3+c,sh=-a/3,out=[];const D=q*q/4+p*p*p/27;
+ if(D>1e-14){const s=Math.sqrt(D);out.push(Math.cbrt(-q/2+s)+Math.cbrt(-q/2-s)+sh);}
+ else{const r=Math.sqrt(Math.max(-p*p*p/27,0));const ph=Math.acos(Math.max(-1,Math.min(1,-q/(2*r||1))));const m=2*Math.cbrt(r);
+  for(let k=0;k<3;k++)out.push(m*Math.cos((ph+2*Math.PI*k)/3)+sh);}
+ return out;}
+function solveLin(A,b){const n=b.length;const M=A.map((r,i)=>r.concat([b[i]]));
+ for(let i=0;i<n;i++){let p=i;for(let r=i+1;r<n;r++)if(Math.abs(M[r][i])>Math.abs(M[p][i]))p=r;
+  if(Math.abs(M[p][i])<1e-300)return null;[M[i],M[p]]=[M[p],M[i]];
+  for(let r=i+1;r<n;r++){const f=M[r][i]/M[i][i];if(f===0)continue;for(let k=i;k<=n;k++)M[r][k]-=f*M[i][k];}}
+ const x=new Array(n);for(let i=n-1;i>=0;i--){let s=M[i][n];for(let k=i+1;k<n;k++)s-=M[i][k]*x[k];x[i]=s/M[i][i];}return x;}
+function nrm(f){let s=0;for(const v of f)s+=v*v;return Math.sqrt(s);}
+function newton(res,u0,opt){opt=opt||{};let u=u0.slice(),f=res(u),it=0,mu=0;const n=u.length;
+ for(;it<(opt.maxit||80);it++){const nf=nrm(f);if(nf<(opt.tol||1e-9))return{u,f,it,ok:true};
+  const J=[];for(let i=0;i<n;i++)J.push(new Array(n));
+  for(let j=0;j<n;j++){const h=1e-7*(1+Math.abs(u[j]));const up=u.slice();up[j]+=h;const fp=res(up);for(let i=0;i<n;i++)J[i][j]=(fp[i]-f[i])/h;}
+  let done=false;
+  for(let tr=0;tr<14&&!done;tr++){let d;
+   if(mu===0){d=solveLin(J,f.map(v=>-v));}
+   else{const A=[];for(let i=0;i<n;i++){A.push(new Array(n).fill(0));}
+    for(let i=0;i<n;i++)for(let k=0;k<n;k++){let s=0;for(let m=0;m<n;m++)s+=J[m][i]*J[m][k];A[i][k]=s;}
+    const g=new Array(n).fill(0);for(let i=0;i<n;i++){let s=0;for(let m=0;m<n;m++)s+=J[m][i]*f[m];g[i]=-s;}
+    for(let i=0;i<n;i++)A[i][i]+=mu*(A[i][i]+1e-12);d=solveLin(A,g);}
+   if(!d){mu=mu?mu*10:1e-3;continue;}
+   let lam=1;for(let ls=0;ls<8;ls++){const un=u.map((v,i)=>v+lam*d[i]);const fn=res(un);const nn=nrm(fn);
+     if(isFinite(nn)&&nn<nf*(1-1e-4*lam)){u=un;f=fn;done=true;mu=mu>1e-6?mu/5:0;break;}lam/=2;}
+   if(!done){mu=mu?mu*8:1e-2;}}
+  if(!done)break;}
+ return{u,f,it,ok:nrm(f)<(opt.tol||1e-9)*1e3};}
+function mesh(sys,z,F,N,fs,D,R,opt){opt=opt||{};const c=sys.c;z=z.slice();const sz=z.reduce((a,b)=>a+b,0);z=z.map(v=>v/sz);
+ const q=opt.q===undefined?1:opt.q;const bz=sys.bubbleT(z,'w');
+ let hF;if(sys.hm==='pr'){const bp=sys.bubbleT(z,'pr').T;hF=sys.hL(z,bp)+(1-q)*(sys.hV(z,bp)-sys.hL(z,bp));}else hF=sys.hL(z,bz)+(1-q)*z.reduce((s,v,i)=>s+v*sys.dHv(i,bz),0);
+ const L0=R*D,V1=(R+1)*D,Fv=new Array(N+2).fill(0);Fv[fs]=F;
+ const nX=N*c,nu=2*nX+N+(N-1);
+ const un=(u)=>{const x=[],y=[];for(let j=0;j<N;j++){x.push(u.slice(j*c,(j+1)*c));y.push(u.slice(nX+j*c,nX+(j+1)*c));}
+  const T=u.slice(2*nX,2*nX+N);const V=new Array(N+2).fill(0);V[1]=V1;for(let j=2;j<=N;j++)V[j]=u[2*nX+N+j-2];return{x,y,T,V};};
+ const flows=(V)=>{const L=new Array(N+1).fill(0);L[0]=L0;for(let j=1;j<=N;j++)L[j]=L[j-1]+V[j+1]-V[j]+Fv[j];return L;};
+ const mk=(mode)=>(u)=>{const{x,y,T,V}=un(u);const L=flows(V);const out=[];const sc=1/F;
+  for(let j=1;j<=N;j++){const xin=j===1?y[0]:x[j-2],yin=j<N?y[j]:new Array(c).fill(0);
+   for(let i=0;i<c;i++)out.push(sc*(L[j-1]*xin[i]+V[j+1]*yin[i]+Fv[j]*z[i]-L[j]*x[j-1][i]-V[j]*y[j-1][i]));}
+  for(let j=0;j<N;j++){const K=mode==='w'?sys.Kwil(T[j]):sys.Kpr(x[j],y[j],T[j]);for(let i=0;i<c;i++)out.push(y[j][i]-K[i]*x[j][i]);}
+  for(let j=1;j<=N;j++){if(j===N){out.push(y[j-1].reduce((a,b)=>a+b,0)-1);continue;}
+   const hl=j===1?sys.hL(y[0],T[0]):sys.hL(x[j-2],T[j-2]);const hv=sys.hV(y[j],T[j]);
+   out.push((L[j-1]*hl+V[j+1]*hv+Fv[j]*hF-L[j]*sys.hL(x[j-1],T[j-1])-V[j]*sys.hV(y[j-1],T[j-1]))/(F*3e4));}
+  for(let j=1;j<N;j++)out.push(y[j-1].reduce((a,b)=>a+b,0)-1);return out;};
+ let u0=opt.u0;
+ if(!u0){const Tt=sys.bubbleT(z,'w');u0=[];const xs=[],ys=[],Ts=[];
+  for(let j=0;j<N;j++){const T=Tt-12+37*j/(N-1);const K=sys.Kwil(T);const x=z.slice();const y=x.map((v,i)=>K[i]*v);const s=y.reduce((a,b)=>a+b,0);xs.push(x);ys.push(y.map(v=>v/s));Ts.push(T);}
+  for(const x of xs)u0.push(...x);for(const y of ys)u0.push(...y);u0.push(...Ts);for(let j=2;j<=N;j++)u0.push(V1);
+  const r0=newton(mk('w'),u0,{maxit:120});u0=r0.u;}
+ const r=newton(mk('pr'),u0,{maxit:60});const{x,y,T,V}=un(r.u);const L=flows(V);
+ const Qc=V1*(sys.hV(y[0],T[0])-sys.hL(y[0],T[0]));
+ const Qr=V[N]*sys.hV(y[N-1],T[N-1])+L[N]*sys.hL(x[N-1],T[N-1])-L[N-1]*sys.hL(x[N-2],T[N-2])-Fv[N]*hF;
+ const Hin=F*hF+Qr, Hout=D*sys.hL(y[0],T[0])+L[N]*sys.hL(x[N-1],T[N-1])+Qc;
+ return{ok:r.ok,iters:r.it,resid:nrm(r.f),u:r.u,x,y,T,V:V.slice(1,N+1),L:L.slice(1),xD:y[0],xB:x[N-1],Qc,Qr,
+  hbal:(Hin-Hout)/Math.max(Qr,1),D,B:F-D,R,F,N,fs,z,sys,q};}
+function fug(sys,z,lk,hk,rl,rh,Rf,q){const sz=z.reduce((a,b)=>a+b,0);z=z.map(v=>v/sz);
+ const il=sys.n.indexOf(lk),ih=sys.n.indexOf(hk);if(il<0||ih<0||il>=ih||!(rl>0&&rl<1)||!(rh>0&&rh<1)||!(q>=0&&q<=1)||!(Rf>1))throw new Error('Invalid FUG keys or specifications');
+ const T=sys.bubbleT(z,'pr').T;const K=sys.Kpr(z,sys._yg,T);const a=K.map(k=>k/K[ih]);
+ if(!(a[il]>a[ih])||a.some(v=>!Number.isFinite(v)||v<=0))throw new Error('Invalid relative volatilities for selected keys');
+ const Nmin=Math.log((rl/(1-rl))*(rh/(1-rh)))/Math.log(a[il]/a[ih]);
+ // Fenske split for non-key components, referenced to the heavy key.
+ const d=z.map((v,i)=>{if(i===il)return rl*v;if(i===ih)return(1-rh)*v;const lr=Math.log((1-rh)/rh)+Nmin*Math.log(a[i]/a[ih]);const rec=lr>=0?1/(1+Math.exp(-Math.min(lr,700))):Math.exp(Math.max(lr,-700))/(1+Math.exp(Math.max(lr,-700)));return v*rec;});
+ const D=d.reduce((s,v)=>s+v,0);if(!(D>0&&D<1))throw new Error('FUG produced an invalid distillate fraction');
+ const xd=d.map(v=>v/D);const g=(th)=>z.reduce((s,v,i)=>s+a[i]*v/(a[i]-th),0)-(1-q);
+ let lo=a[ih]+1e-8,hi=a[il]-1e-8,glo=g(lo),ghi=g(hi);if(!Number.isFinite(glo)||!Number.isFinite(ghi)||glo*ghi>0)throw new Error('Could not bracket the Underwood root');
+ for(let i=0;i<200;i++){const m=(lo+hi)/2,gm=g(m);if(glo*gm<=0){hi=m;ghi=gm;}else{lo=m;glo=gm;}}
+ const th=(lo+hi)/2;const Rmin=xd.reduce((s,v,i)=>s+a[i]*v/(a[i]-th),0)-1;if(!(Rmin>0))throw new Error('Calculated minimum reflux ratio is not positive');
+ const Rr=Rf*Rmin,X=(Rr-Rmin)/(Rr+1);const Y=1-Math.exp((1+54.4*X)/(11+117.2*X)*(X-1)/Math.sqrt(X));const N=(Nmin+Y)/(1-Y);
+ return{Nmin,Rmin,R:Rr,N,D,alpha:a,T};}
+
+
+
+const $=id=>document.getElementById(id);
+
+let LANG=localStorage.getItem('lang')||'ar';const AR_ON=()=>LANG==='ar';
+const AR={'Equilibrium-Stage Distillation Simulator — Petrochemical Engineering':'محاكي التقطير بالمراحل المتزنة — الهندسة البتروكيميائية','PR EOS for K-values; simplified enthalpy • MESH equations • FUG shortcut • DCS-style plant view':'معادلة PR لحساب قيم K؛ إنثالبي مبسّط • معادلات MESH • طريقة FUG المختصرة • مشهد مصنع بنمط DCS','Student project • steady-state, equilibrium stages':'مشروع طلابي • حالة مستقرة، مراحل اتزان',
+'Feed components (mole frac.)':'مكونات التغذية (كسر مولي)','Feed (kmol/h)':'التغذية (كمول/ساعة)','Pressure (kPa)':'الضغط (كيلوباسكال)','Feed quality q':'جودة التغذية q','FUG shortcut (initial design)':'الحساب المختصر FUG (تصميم أولي)','Light key':'المكوّن المفتاحي الخفيف','Heavy key':'المكوّن المفتاحي الثقيل','Recovery key':'نسبة الاسترجاع','R / Rmin':'R / Rmin','Estimate N, R, D/F':'قدّر N وR وD/F','Column specifications':'مواصفات العمود','Stages (incl. reboiler)':'المراحل (مع المرجل)','Feed stage':'مرحلة التغذية','Reflux ratio R':'نسبة الارتجاع R','Specification':'المواصفة','Distillate / feed (D/F)':'المقطّر / التغذية (D/F)','Distillate purity (selected light key)':'نقاء المقطّر (المكوّن المفتاحي المختار)','Target x_D':'x_D المطلوب','Run simulation':'شغّل المحاكاة','Reflux sweep':'مسح نسبة الارتجاع','Export CSV':'تصدير CSV',
+'Plant view (DCS)':'مشهد المصنع (DCS)','3D view':'عرض ثلاثي الأبعاد (3D)','Orbit view':'عرض دوّار','Walk mode':'وضع التجول','Stream values':'قيم التيارات','Reset view':'إعادة ضبط الكاميرا','Presets':'إعدادات جاهزة','Benzene-Toluene':'بنزين - تولوين','n-Pentane / n-Hexane':'ن-بنتان / ن-هكسان','n-Hexane / n-Heptane':'ن-هكسان / ن-هبتان','Enthalpy model':'نموذج الإنثالبي','Simplified (default)':'مبسّط (افتراضي)','PR departure functions':'دوال انحراف PR','McCabe-Thiele':'McCabe-Thiele','4. Enthalpy check: heat of vaporization at the normal boiling point (PR vs NIST)':'4. فحص الإنثالبي: حرارة التبخر عند درجة الغليان الاعتيادية (PR مقابل NIST)','Component':'المركب','NIST (kJ/mol)':'NIST (كيلوجول/مول)','PR departure (kJ/mol)':'دوال PR (كيلوجول/مول)','Error':'الخطأ','Profiles':'المنحنيات','Equilibrium plot':'التوازن وMcCabe-Thiele','Sensitivity':'الحساسية','Validation':'التحقق','Sources':'المصادر',
+'Flow (kmol/h)':'التدفق (كمول/ساعة)','Feed':'التغذية','Distillate':'المقطّر','Bottoms':'القاع',
+'1. Model vs experimental VLE data':'1. النموذج مقابل بيانات التوازن التجريبية','2. Model vs published Aspen Plus RadFrac design':'2. النموذج مقابل تصميم Aspen RadFrac منشور','3. Comparison with DWSIM (free, open-source simulator)':'3. المقارنة مع DWSIM (برنامج مجاني مفتوح المصدر)','Quantity':'الكمية','This project':'هذا المشروع','DWSIM (type your result)':'DWSIM (اكتب نتيجتك)','% error':'% الخطأ','Reported':'المعلن','This simulator':'هذا المحاكي','Case (published Aspen RadFrac design)':'الحالة (تصميم Aspen RadFrac منشور)','Mean |error|':'متوسط |الخطأ|',
+'benzene':'بنزين (benzene)','toluene':'تولوين (toluene)','n-pentane':'بنتان (n-pentane)','n-hexane':'هكسان (n-hexane)','n-heptane':'هبتان (n-heptane)','n-octane':'أوكتان (n-octane)',
+'Select at least 2 components':'اختر مركبين على الأقل','Solving...':'جارٍ الحل...','Converged.':'تقارب الحل.','NOT converged - adjust specs':'لم يتقارب الحل - عدّل المواصفات','Run first':'شغّل المحاكاة أولًا','T exp (K)':'T تجريبية (K)','T model (K)':'T النموذج (K)','y1 exp':'y1 تجريبية','y1 model':'y1 النموذج','40 stages, feed 26, D/F 0.5, R 2.1, 1 atm, feed vapor fraction 0.5: benzene purity in distillate (wt)':'40 مرحلة، تغذية 26، D/F 0.5، R 2.1، 1 atm، كسر البخار في التغذية 0.5: نقاء البنزين في المقطّر (وزنًا)','>= 99.5 wt% base-case design target' :'≥ 99.5% وزنيًا: هدف تصميم الحالة الأساسية' ,'same: toluene purity in bottoms (wt)':'الحالة نفسها: نقاء التولوين في القاع (وزنًا)','WALK MODE':'وضع التجول','simulation loaded':'المحاكاة محمّلة','run the simulation':'شغّل المحاكاة','W A S D / joystick | drag to look | Shift = run':'W A S D / العصا | اسحب للنظر | Shift للجري','Walk near equipment and face it to inspect':'اقترب من أي معدة وواجهها لفحصها','Tray temperature (C)':'حرارة الصواني (°م)','McCabe-Thiele applies to binary mixtures. Select exactly two components and run again.':'طريقة McCabe-Thiele للمخاليط الثنائية فقط. اختر مركبين بالضبط ثم شغّل مجددًا.'};
+function T(s){return AR_ON()&&AR[s]?AR[s]:s;}
+function applyLang(){document.documentElement.dir=AR_ON()?'rtl':'ltr';document.documentElement.lang=LANG;$('lang').textContent=AR_ON()?'EN':'عربي';
+ document.querySelectorAll('[data-ar]').forEach(el=>{if(el._en===undefined)el._en=el.innerHTML;el.innerHTML=AR_ON()?el.getAttribute('data-ar'):el._en;});
+ const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const p=n.parentNode.nodeName;if(p==='SCRIPT'||p==='STYLE')continue;
+  if(n._o===undefined)n._o=n.nodeValue;const k=n._o.trim().replace(/\s+/g,' ');
+  n.nodeValue=(AR_ON()&&AR[k])?n._o.replace(k,AR[k]).replace(/^\s*/,m=>m):n._o;}}
+
+const COLORS=['#4fc3f7','#ffb74d','#81c784','#ba68c8','#e57373','#fff176'];
+const ALL=Object.keys(DB);
+let state={res:null,names:[],comp:[]};
+// ---------- UI build ----------
+function buildInputs(){const box=$('compbox');box.innerHTML='';
+ ALL.forEach((n,i)=>{const on=(n==='benzene'||n==='toluene');
+  box.insertAdjacentHTML('beforeend',`<label class="cr"><input type="checkbox" id="c_${i}" ${on?'checked':''}> <span>${n}</span><input type="number" step="0.01" min="0" max="1" id="z_${i}" value="${on?0.5:0}"></label>`);});
+ ALL.forEach((n,i)=>$('c_'+i).onchange=()=>{const k=ALL.filter((_,j)=>$('c_'+j).checked);ALL.forEach((m,j)=>{$('z_'+j).value=$('c_'+j).checked?(1/k.length).toFixed(3):0;});refreshKeys();});
+ refreshKeys();}
+function sel(){const names=[],z=[];ALL.forEach((n,i)=>{if($('c_'+i).checked){names.push(n);z.push(parseFloat($('z_'+i).value)||0);}});return{names,z};}
+function refreshKeys(){const{names}=sel();// sort light->heavy by Tb
+ names.sort((a,b)=>DB[a].Tb-DB[b].Tb);['lk','hk'].forEach((id,k)=>{const s=$(id);s.innerHTML=names.map(n=>`<option value="${n}">${n}</option>`).join('');const lk=Math.max(0,Math.floor((names.length-1)/2));s.selectedIndex=k===0?lk:Math.min(names.length-1,lk+1);});}
+function log(m){$('log').textContent=m;}
+function run(opt){opt=opt||{};const{names,z}=sel();if(names.length<2){log(T('Select at least 2 components'));return null;}
+ const order=names.map((n,i)=>({n,z:z[i]})).sort((a,b)=>DB[a.n].Tb-DB[b.n].Tb);const nm=order.map(o=>o.n),zz=order.map(o=>o.z);
+ const N0=+$('N').value,fs0=+$('fs').value;if(!(N0>=3)||!(fs0>=2)||fs0>N0-1){log(AR_ON()?'مواصفات غير صالحة: يجب أن تكون المراحل 3 على الأقل ومرحلة التغذية بين 2 وN-1':'Invalid specs: need at least 3 stages and feed stage between 2 and N-1');return null;}
+ const Fk0=+$('F').value,P=+$('P').value,q=+$('q').value,F=Fk0*1000/3600;
+ if(!Number.isFinite(Fk0)||Fk0<=0||!Number.isFinite(P)||P<=0||!Number.isFinite(q)||q<0||q>1){log(AR_ON()?'مدخلات غير صالحة: يجب أن يكون التدفق والضغط موجبين وأن تكون q بين 0 و1.':'Invalid inputs: feed and pressure must be positive, and q must be between 0 and 1.');return null;}
+ if(z.some(v=>!Number.isFinite(v)||v<0)||z.reduce((a,b)=>a+b,0)<=0){log(AR_ON()?'كسور التغذية المولية يجب أن تكون غير سالبة ومجموعها أكبر من صفر.':'Feed mole fractions must be non-negative and have a positive sum.');return null;}
+ const sys=new Sys(nm,P);sys.hm=$('enth').value;
+ let N=+$('N').value,fs=+$('fs').value,R=+$('R').value,DF=+$('DF').value;
+ if(!Number.isInteger(N)||!Number.isInteger(fs)||!(R>0)||!Number.isFinite(R)||($('spec').value==='df'&&(!(DF>0)||!(DF<1)||!Number.isFinite(DF)))){log(AR_ON()?'تحقق من عدد المراحل ومرحلة التغذية ونسبة الارتجاع وD/F.':'Check stage count, feed stage, reflux ratio, and D/F.');return null;}
+ if($('spec').value==='purity'&&(!Number.isFinite(+$('pur').value)||+$('pur').value<=0||+$('pur').value>=1||!nm.includes($('lk').value))){log(AR_ON()?'هدف النقاء يجب أن يكون بين 0 و1، ويجب اختيار مكوّن خفيف موجود في التغذية.':'Purity target must be between 0 and 1, and the selected light key must be in the feed.');return null;}
+ const t0=performance.now();let r;
+ if($('spec').value==='purity'){const li=nm.indexOf($('lk').value),tgt=+$('pur').value;
+  let lo=0.05*zz.reduce((a,b)=>a+b,0)*0+0.02,hi=0.98,u0=null,best=null;
+  const f=(d)=>{const rr=mesh(sys,zz,F,N,fs,d*F,R,{q,u0});if(rr.ok)u0=rr.u;return rr;};
+  for(let it=0;it<18;it++){const m=(lo+hi)/2;const rr=f(m);if(!rr.ok){hi=m;continue;}best=rr;if(rr.xD[li]>=tgt)lo=m;else hi=m;if(hi-lo<1e-4)break;}
+  r=best||f(DF);}
+ else r=mesh(sys,zz,F,N,fs,DF*F,R,{q});
+ r.ms=performance.now()-t0;r.names=nm;r.Tfeed=sys.bubbleT(zz,'pr').T;r.Fk=+$('F').value;state.res=r;state.names=nm;return r;}
+function fugEst(){const{names,z}=sel();if(names.length<2||z.some(v=>!Number.isFinite(v)||v<0)||z.reduce((a,b)=>a+b,0)<=0){log(AR_ON()?'اختر مكوّنين على الأقل وأدخل كسور تغذية صالحة.':'Select at least two components and enter valid feed fractions.');return;}
+ const order=names.map((n,i)=>({n,z:z[i]})).sort((a,b)=>DB[a.n].Tb-DB[b.n].Tb);
+ const nm=order.map(o=>o.n),zz=order.map(o=>o.z),P=+$('P').value,rl=+$('rl').value,rf=+$('rf').value,q=+$('q').value;if(!(P>0)||!(rl>0&&rl<1)||!(rf>1)||!(q>=0&&q<=1)){log(AR_ON()?'تحقق من الضغط والاسترجاع وR/Rmin وq قبل تقدير FUG.':'Check pressure, recovery, R/Rmin, and q before running FUG.');return;}
+ const sys=new Sys(nm,P);let f;try{f=fug(sys,zz,$('lk').value,$('hk').value,rl,rl,rf,q);}catch(e){log((AR_ON()?'تعذّر تقدير FUG: ':'FUG failed: ')+e.message);return;}
+ if(!isFinite(f.N)||f.Rmin<=0||f.N<2){log(AR_ON()?'تعذّر تقدير FUG: اختر مفتاحًا خفيفًا وآخر ثقيلًا بترتيب درجة الغليان':'FUG failed: choose a light key and a heavier key in boiling-point order');return;}
+ const N=Math.round(f.N)+1;$('N').value=N;$('fs').value=Math.max(2,Math.round(N/2));$('R').value=f.R.toFixed(2);$('DF').value=f.D.toFixed(3);
+ log((AR_ON()?'FUG (التقدير الأولي): ':'FUG: ')+`Nmin=${f.Nmin.toFixed(1)}, Rmin=${f.Rmin.toFixed(2)}, R=${f.R.toFixed(2)}, N=${f.N.toFixed(1)}`);}
+// ---------- charts ----------
+function chart(cv,series,o){const g=cv.getContext('2d');const W=cv.width,H=cv.height;g.clearRect(0,0,W,H);g.fillStyle='#0f1620';g.fillRect(0,0,W,H);
+ const L=62,Rr=18,T=34,B=48;let xs=[],ys=[];series.forEach(s=>{xs=xs.concat(s.x);ys=ys.concat(s.y);});
+ let x0=o.xmin!==undefined?o.xmin:Math.min(...xs),x1=o.xmax!==undefined?o.xmax:Math.max(...xs),y0=o.ymin!==undefined?o.ymin:Math.min(...ys),y1=o.ymax!==undefined?o.ymax:Math.max(...ys);
+ if(x0===x1){x0-=1;x1+=1;}if(y0===y1){y0-=1;y1+=1;}const px=x=>L+(x-x0)/(x1-x0)*(W-L-Rr),py=y=>H-B-(y-y0)/(y1-y0)*(H-T-B);
+ g.strokeStyle='#26374a';g.fillStyle='#9fb3c8';g.font='12px monospace';g.lineWidth=1;
+ for(let i=0;i<=5;i++){const xv=x0+(x1-x0)*i/5,yv=y0+(y1-y0)*i/5;g.beginPath();g.moveTo(px(xv),T);g.lineTo(px(xv),H-B);g.moveTo(L,py(yv));g.lineTo(W-Rr,py(yv));g.stroke();
+  g.fillText(xv.toFixed(o.xd===undefined?2:o.xd),px(xv)-14,H-B+16);g.fillText(yv.toFixed(o.yd===undefined?2:o.yd),6,py(yv)+4);}
+ g.fillStyle='#e6eef7';g.font='bold 14px sans-serif';g.fillText(o.title,L,20);g.font='12px sans-serif';g.fillText(o.xl,W/2-30,H-8);
+ g.save();g.translate(14,H/2+30);g.rotate(-Math.PI/2);g.fillText(o.yl,0,0);g.restore();
+ series.forEach((s,k)=>{g.strokeStyle=s.c||COLORS[k%6];g.fillStyle=g.strokeStyle;g.lineWidth=s.w||2;g.setLineDash(s.dash||[]);
+  if(!s.pts){g.beginPath();s.x.forEach((v,i)=>{i?g.lineTo(px(v),py(s.y[i])):g.moveTo(px(v),py(s.y[i]));});g.stroke();}
+  g.setLineDash([]);if(s.pts||s.dots)s.x.forEach((v,i)=>{g.beginPath();g.arc(px(v),py(s.y[i]),s.r||3,0,7);g.fill();});
+  g.fillRect(W-170,T+8+k*16,10,10);g.fillStyle='#cfe0f0';g.fillText(s.l,W-155,T+17+k*16);});}
+function tabs(){document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));t.classList.add('on');
+ document.querySelectorAll('.pane').forEach(p=>p.style.display='none');$(t.dataset.p).style.display='block';renderPane(t.dataset.p);});}
+function renderPane(p){setTimeout(applyLang,0);const r=state.res;if(!r&&p!=='pv'&&p!=='ps')return;
+ if(p==='pp'){const j=r.T.map((_,i)=>i+1);
+  chart($('c1'),[{x:r.T.map(t=>t-273.15),y:j,l:'T (C)'}],{title:'Temperature profile',xl:'Temperature (C)',yl:'Stage (1 = top)',xd:1,yd:0,ymin:1,ymax:r.N});
+  chart($('c2'),r.names.map((n,i)=>({x:r.x.map(v=>v[i]),y:j,l:n})),{title:'Liquid composition x',xl:'mole fraction',yl:'Stage',xd:2,yd:0,xmin:0,xmax:1,ymin:1,ymax:r.N});
+  chart($('c3'),[{x:r.V,y:j,l:'V mol/s'},{x:r.L,y:j,l:'L mol/s'}],{title:'Vapor / liquid traffic',xl:'mol/s',yl:'Stage',xd:1,yd:0,ymin:1,ymax:r.N});}
+ if(p==='pm')mcCabe();
+ if(p==='pv')validate();
+}
+function validate(){const exp=[[.052,381.85,.110],[.083,380.35,.172],[.119,379.05,.238],[.141,378.25,.274],[.173,377.05,.322],[.194,375.95,.360],[.224,374.65,.402],[.253,373.75,.434],[.299,372.15,.501],[.314,371.45,.523],[.366,369.75,.581],[.433,367.85,.643],[.502,365.85,.706],[.571,363.85,.761],[.621,362.25,.801],[.705,360.25,.853],[.769,358.45,.889],[.820,357.35,.919],[.879,356.25,.946],[.931,354.95,.968],[.961,354.45,.983]];
+ const s=new Sys(['benzene','toluene'],101.33);let rows='',eT=0,eY=0;const cx=[],cy=[],ex=[],ey=[];
+ exp.forEach(([x,T,y])=>{const r=s.bubbleT([x,1-x],'pr');const dT=r.T-T,dy=r.y[0]-y;eT+=Math.abs(dT);eY+=Math.abs(dy);
+  rows+=`<tr><td>${x.toFixed(3)}</td><td>${T.toFixed(2)}</td><td>${r.T.toFixed(2)}</td><td>${dT.toFixed(2)}</td><td>${y.toFixed(3)}</td><td>${r.y[0].toFixed(3)}</td><td>${dy.toFixed(3)}</td></tr>`;ex.push(x);ey.push(y);});
+ for(let i=1;i<40;i++){const x=i/40;const r=s.bubbleT([x,1-x],'pr');cx.push(x);cy.push(r.y[0]);}
+ chart($('c5'),[{x:[0,1],y:[0,1],l:'y = x',c:'#667',dash:[5,4],w:1},{x:cx,y:cy,l:'Model (PR EOS)'},{x:ex,y:ey,l:'Experiment (Michishita et al., 1971)',pts:true,r:4,c:'#ff7043'}],{title:'Benzene-toluene VLE, 101.33 kPa',xl:'x benzene',yl:'y benzene',xmin:0,xmax:1,ymin:0,ymax:1});
+ $('vt').innerHTML=`<tr><th>x1</th><th>${T('T exp (K)')}</th><th>${T('T model (K)')}</th><th>dT</th><th>${T('y1 exp')}</th><th>${T('y1 model')}</th><th>dy</th></tr>`+rows+`<tr><td colspan=3><b>Mean |error|</b></td><td><b>${(eT/exp.length).toFixed(2)} K</b></td><td colspan=2></td><td><b>${(eY/exp.length).toFixed(4)}</b></td></tr>`;
+ const sA=new Sys(['benzene','toluene'],101.325);const rA=mesh(sA,[.5,.5],100*1000/3600,40,26,50*1000/3600,2.1,{q:.5});const mw=[78.11,92.14];
+ const wD=rA.xD[0]*mw[0]/(rA.xD[0]*mw[0]+rA.xD[1]*mw[1]),wB=rA.xB[1]*mw[1]/(rA.xB[0]*mw[0]+rA.xB[1]*mw[1]);
+ (()=>{let t='<tr><th>Component</th><th>NIST (kJ/mol)</th><th>PR departure (kJ/mol)</th><th>Error</th></tr>';Object.keys(DB).forEach((n,i)=>{const q=new Sys([n],101.325);const v=q.dHvPR(0,DB[n].Tb)/1000;t+=`<tr><td>${n}</td><td>${DB[n].dHb.toFixed(2)}</td><td>${v.toFixed(2)}</td><td>${((v/DB[n].dHb-1)*100).toFixed(1)} %</td></tr>`;});$('hv').innerHTML=t;})();
+ dwsimCase();$('vcase').innerHTML=`<tr><th>Case (published Aspen RadFrac design)</th><th>Reported</th><th>This simulator</th></tr>
+ <tr><td>${T('40 stages, feed 26, D/F 0.5, R 2.1, 1 atm, feed vapor fraction 0.5: benzene purity in distillate (wt)')}</td><td>${T('>= 99.5 wt% base-case design target' )}</td><td>${(wD*100).toFixed(2)} %</td></tr>
+ <tr><td>${T('same: toluene purity in bottoms (wt)')}</td><td>${T('>= 99.5 wt% base-case design target' )}</td><td>${(wB*100).toFixed(2)} %</td></tr>`;}
+
+function mcCabe(){const r=state.res;const info=$('mtinfo');const c=$('c4');
+ if(r.names.length!==2){c.getContext('2d').clearRect(0,0,c.width,c.height);info.textContent=T('McCabe-Thiele applies to binary mixtures. Select exactly two components and run again.');return;}
+ const s=r.sys,X=[],Y=[];for(let i=0;i<=60;i++){const x=Math.min(Math.max(i/60,1e-4),1-1e-4);X.push(x);Y.push(s.bubbleT([x,1-x],'pr').y[0]);}
+ X[0]=0;Y[0]=0;X[60]=1;Y[60]=1;
+ const yeq=x=>{let k=Math.min(59,Math.max(0,Math.floor(x*60)));return Y[k]+(Y[k+1]-Y[k])*(x*60-k);};
+ const xeq=y=>{let k=0;while(k<59&&Y[k+1]<y)k++;return X[k]+(X[k+1]-X[k])*(y-Y[k])/(Y[k+1]-Y[k]);};
+ const xD=r.xD[0],xB=r.xB[0],zF=r.z[0],R=r.R,q=r.q;
+ const rect=x=>R/(R+1)*x+xD/(R+1);let xi,yi;
+ if(Math.abs(q-1)<1e-9){xi=zF;yi=rect(zF);}else{xi=(xD/(R+1)+zF/(q-1))/(q/(q-1)-R/(R+1));yi=rect(xi);}
+ const sl=(yi-xB)/(xi-xB),strip=x=>xB+sl*(x-xB);
+ let x=xD,y=xD,n=0,sx=[xD],sy=[xD],fsMT=null,frac=0;
+ for(let it=0;it<300;it++){const xn=xeq(y);n++;sx.push(xn);sy.push(y);if(fsMT===null&&xn<=xi)fsMT=n;
+  if(xn<=xB){frac=(x-xB)/(x-xn);break;}
+  const yn=xn>xi?rect(xn):strip(xn);sx.push(xn);sy.push(yn);x=xn;y=yn;}
+ const Nmt=n-1+frac;
+ const qx=Math.abs(q-1)<1e-9?[zF,zF]:[zF,xi],qy=Math.abs(q-1)<1e-9?[zF,yi]:[zF,yi];
+ chart(c,[{x:[0,1],y:[0,1],l:'y = x',c:'#667',dash:[5,4],w:1},{x:X,y:Y,l:'Equilibrium (PR EOS)',c:'#4fc3f7'},
+  {x:[xi,xD],y:[yi,rect(xD)],l:'Rectifying line',c:'#81c784'},{x:[xB,xi],y:[strip(xB),yi],l:'Stripping line',c:'#ba68c8'},
+  {x:qx,y:qy,l:'q-line',c:'#fff176',dash:[4,3]},{x:sx,y:sy,l:'Stages (steps)',c:'#ff7043',w:1.6}],
+  {title:'McCabe-Thiele: '+r.names[0]+' / '+r.names[1],xl:'x '+r.names[0],yl:'y '+r.names[0],xmin:0,xmax:1,ymin:0,ymax:1});
+ info.innerHTML=AR_ON()?`McCabe-Thiele (سريان مولاري ثابت، مراحل بكفاءة 100%، q = ${q}): <b>${Nmt.toFixed(1)}</b> مرحلة نظرية شاملة المرجل، والتغذية عند المرحلة ${fsMT}. حل MESH: <b>${r.N}</b> مرحلة شاملة المرجل والتغذية عند المرحلة ${r.fs}. تستخدم الطريقة البيانية قيمتي x<sub>D</sub> = ${xD.toFixed(4)} وx<sub>B</sub> = ${xB.toFixed(4)} الناتجتين من MESH.`:`McCabe-Thiele (constant molar overflow, 100% efficient stages, feed q = ${q}): <b>${Nmt.toFixed(1)}</b> theoretical stages including the reboiler, feed on stage ${fsMT}. MESH solution: <b>${r.N}</b> stages including the reboiler, feed on stage ${r.fs}. The graphical method uses the MESH-computed x<sub>D</sub> = ${xD.toFixed(4)} and x<sub>B</sub> = ${xB.toFixed(4)}.`;}
+const DW_KEY='dwsim_vals';
+function dwsimCase(){const s=new Sys(['benzene','toluene'],101.325);s.hm=$('enth').value;const r=mesh(s,[.5,.5],100,23,12,50,1.71,{q:1});
+ const mine=[r.xD[0],r.xB[1],r.T[0]-273.15,r.T[r.N-1]-273.15,r.Qc/1e6,r.Qr/1e6];
+ const lab=AR_ON()?['x<sub>D</sub> (بنزين)','x<sub>B</sub> (تولوين)','حرارة القمة (°م)','حرارة القاع (°م)','Q<sub>c</sub> (ميغاواط)','Q<sub>r</sub> (ميغاواط)']:['x<sub>D</sub> (benzene)','x<sub>B</sub> (toluene)','T top (&deg;C)','T bottom (&deg;C)','Q<sub>c</sub> (MW)','Q<sub>r</sub> (MW)'];
+ const saved=JSON.parse(localStorage.getItem(DW_KEY)||'[]');
+ let t='<tr><th>Quantity</th><th>This project</th><th>DWSIM (type your result)</th><th>% error</th></tr>';
+ mine.forEach((v,i)=>{t+=`<tr><td>${lab[i]}</td><td>${v.toFixed(i<2?4:i<4?2:3)}</td><td><input type="number" step="any" id="dw${i}" value="${saved[i]||''}" style="width:110px"></td><td id="de${i}">-</td></tr>`;});
+ $('dw').innerHTML=t;$('dwnote').innerHTML=(s.hm==='pr')?(AR_ON()?'قيم هذا المشروع في هذا الجدول محسوبة بدوال انحراف PR للإنثالبي مع سعات حرارية للغاز المثالي من NIST. ما يبقى من فروق الأحمال سببه اختلاف بيانات الغاز المثالي وتنفيذ المعادلة في كل برنامج.':'Project values in this table use PR departure-function enthalpy with NIST-based ideal-gas Cp fits. Remaining duty differences come from different ideal-gas data and EOS implementation in each program.'):(AR_ON()?'متوقع أن تختلف الأحمال لأن الإنثالبي مبسّط (سعة حرارية ثابتة، حرارة كامنة بمعادلة Watson، بلا دوال انحراف PR).':'Duty differences are expected because enthalpy is simplified (constant Cp, Watson latent heat, no PR departure functions).');const upd=()=>{const vals=[];mine.forEach((v,i)=>{const d=parseFloat($('dw'+i).value);vals.push(isNaN(d)?'':d);$('de'+i).textContent=isNaN(d)?'-':((v-d)/d*100).toFixed(3)+' %';});localStorage.setItem(DW_KEY,JSON.stringify(vals));};
+ mine.forEach((_,i)=>$('dw'+i).oninput=upd);upd();}
+function sweep(){const r=state.res;if(!r){log(T('Run first'));return;}const{names,z}=sel();const sys=r.sys;const R0=r.R;const Rs=[],xd=[],qr=[];let u0=r.u;
+ for(let k=0;k<=9;k++){const R=R0*(0.6+0.2*k);const m=mesh(sys,r.z,r.F,r.N,r.fs,r.D,R,{q:r.q,u0:null});if(m.ok){Rs.push(R);xd.push(m.xD[0]);qr.push(m.Qr/1e6);}}
+ chart($('c6'),[{x:Rs,y:xd,l:'x_D '+r.names[0],dots:true}],{title:'Distillate purity vs reflux ratio',xl:'Reflux ratio R',yl:'x_D (lightest)',yd:4});
+ chart($('c7'),[{x:Rs,y:qr,l:'Reboiler duty MW',dots:true,c:'#ff7043'}],{title:'Reboiler duty vs reflux ratio',xl:'Reflux ratio R',yl:'Qr (MW)'});}
+function csv(){const r=state.res;if(!r)return;let s='stage,T_C,V_mol_s,L_mol_s,'+r.names.map(n=>'x_'+n).join(',')+','+r.names.map(n=>'y_'+n).join(',')+'\n';
+ r.T.forEach((T,j)=>{s+=[j+1,(T-273.15).toFixed(3),r.V[j].toFixed(3),r.L[j].toFixed(3),...r.x[j].map(v=>v.toFixed(6)),...r.y[j].map(v=>v.toFixed(6))].join(',')+'\n';});
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s]));a.download='stage_profile.csv';a.click();}
+function summary(){const r=state.res;if(!r)return;const f=v=>v.toFixed(4);
+ let h=`<tr><th></th><th>${T('Flow (kmol/h)')}</th>${r.names.map(n=>`<th>${n}</th>`).join('')}<th>T (C)</th></tr>`;
+ h+=`<tr><td>${T('Feed')}</td><td>${r.Fk.toFixed(1)}</td>${r.z.map(v=>`<td>${f(v)}</td>`).join('')}<td>${(r.Tfeed-273.15).toFixed(1)}*</td></tr>`;
+ h+=`<tr><td>${T('Distillate')}</td><td>${(r.D*3.6).toFixed(1)}</td>${r.xD.map(v=>`<td>${f(v)}</td>`).join('')}<td>${(r.T[0]-273.15).toFixed(1)}</td></tr>`;
+ h+=`<tr><td>${T('Bottoms')}</td><td>${(r.B*3.6).toFixed(1)}</td>${r.xB.map(v=>`<td>${f(v)}</td>`).join('')}<td>${(r.T[r.N-1]-273.15).toFixed(1)}</td></tr>`;
+ $('sum').innerHTML=h;
+ $('kpi').innerHTML=AR_ON()?`<b>فحوصات الاتساق العددي</b> (لا تثبت دقة النموذج) | التقارب: <b class="${r.ok?'g':'rd'}">${r.ok?'نعم':'لا'}</b> | الخطأ المتبقي ${r.resid.toExponential(1)} | ${r.iters} تكرار نيوتن | ${r.ms.toFixed(0)} م.ث | المكثف ${(r.Qc/1e6).toFixed(2)} ميغاواط | المرجل ${(r.Qr/1e6).toFixed(2)} ميغاواط | متبقي موازنة الطاقة ${(r.hbal*100).toExponential(1)} % | متبقي موازنة المادة D+B-F = ${(r.D+r.B-r.F).toExponential(1)}`:`<b>Numerical consistency checks</b> (they do not prove model accuracy) | Converged: <b class="${r.ok?'g':'rd'}">${r.ok?'YES':'NO'}</b> | residual ${r.resid.toExponential(1)} | ${r.iters} Newton iterations | ${r.ms.toFixed(0)} ms | Condenser ${(r.Qc/1e6).toFixed(2)} MW | Reboiler ${(r.Qr/1e6).toFixed(2)} MW | Energy-balance residual ${(r.hbal*100).toExponential(1)} % | Mass-balance residual D+B-F = ${(r.D+r.B-r.F).toExponential(1)}`;}
+function go(){log(T('Solving...'));setTimeout(()=>{let r;try{r=run();}catch(e){log((AR_ON()?'خطأ في الحل، تحقق من المواصفات: ':'Solver error, check specs: ')+e.message);return;}if(!r)return;summary();log(T(r.ok?'Converged.':'NOT converged - adjust specs'));const on=document.querySelector('.tab.on').dataset.p;renderPane(on);applyLang();},20);}
+// ---------- plant canvas ----------
+const cv=$('plant'),g=cv.getContext('2d');let tt=0,hover=null;
+const bub=[];for(let i=0;i<160;i++)bub.push({a:Math.random(),b:Math.random(),s:.4+Math.random()});
+function tcol(v,lo,hi){const t=Math.max(0,Math.min(1,(v-lo)/(hi-lo)));const h=240-240*t;return`hsl(${h},85%,52%)`;}
+function pipe(p,col,w,flow,rev){g.lineJoin='round';g.lineCap='butt';g.strokeStyle='#151a20';g.lineWidth=w+3;g.setLineDash([]);path(p);g.stroke();g.strokeStyle=col;g.lineWidth=w;path(p);g.stroke();
+ if(flow){g.strokeStyle='rgba(255,255,255,.55)';g.lineWidth=w*.35;g.setLineDash([8,22]);g.lineDashOffset=(rev?1:-1)*tt*40;path(p);g.stroke();g.setLineDash([]);}}
+function path(p){g.beginPath();p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));}
+function metal(x,y,w,h,r,vert){const gr=vert===false?g.createLinearGradient(x,y,x,y+h):g.createLinearGradient(x,y,x+w,y);
+ gr.addColorStop(0,'#5d646c');gr.addColorStop(.18,'#aeb6bf');gr.addColorStop(.38,'#eef2f6');gr.addColorStop(.6,'#aab2bb');gr.addColorStop(1,'#4b5158');g.fillStyle=gr;rr(x,y,w,h,r);g.fill();g.strokeStyle='#20252b';g.lineWidth=2;g.stroke();}
+function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+function tag(x,y,t,v,col){g.fillStyle='#e8edf2';g.strokeStyle='#222';g.lineWidth=1.5;g.beginPath();g.arc(x,y,17,0,7);g.fill();g.stroke();g.fillStyle='#111';g.font='bold 9px monospace';g.textAlign='center';g.fillText(t.split('-')[0],x,y-1);g.fillText(t.split('-')[1]||'',x,y+9);
+ if(v!==undefined){g.fillStyle='#050a05';g.fillRect(x-36,y+19,72,16);g.strokeStyle='#355';g.strokeRect(x-36,y+19,72,16);g.fillStyle=col||'#39ff6a';g.font='bold 11px monospace';g.fillText(v,x,y+31);}g.textAlign='left';}
+function valve(x,y,rot,open){g.save();g.translate(x,y);g.rotate(rot||0);g.fillStyle='#c0392b';g.strokeStyle='#222';g.lineWidth=1.5;g.beginPath();g.moveTo(-10,-8);g.lineTo(10,8);g.lineTo(10,-8);g.lineTo(-10,8);g.closePath();g.fill();g.stroke();
+ g.beginPath();g.moveTo(0,0);g.lineTo(0,-16);g.stroke();g.fillStyle='#e6e6e6';g.beginPath();g.arc(0,-22,8,Math.PI,0);g.fill();g.stroke();g.restore();}
+function pump(x,y){g.fillStyle='#2f7d4f';g.strokeStyle='#111';g.lineWidth=2;g.beginPath();g.arc(x,y,22,0,7);g.fill();g.stroke();g.fillStyle='#456';g.fillRect(x+16,y-12,36,24);g.strokeRect(x+16,y-12,36,24);
+ g.fillStyle='#1b3a6b';rr(x+52,y-14,30,28,5);g.fill();g.stroke();g.strokeStyle='#9bd';g.lineWidth=1;for(let k=0;k<4;k++){g.beginPath();g.moveTo(x+58+k*5,y-12);g.lineTo(x+58+k*5,y+12);g.stroke();}
+ g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();const a=tt*8;g.moveTo(x+Math.cos(a)*12,y+Math.sin(a)*12);g.lineTo(x-Math.cos(a)*12,y-Math.sin(a)*12);g.stroke();}
+function hvessel(x,y,w,h,fill,col){const gr=g.createLinearGradient(x,y,x,y+h);gr.addColorStop(0,'#59616a');gr.addColorStop(.3,'#eef2f6');gr.addColorStop(.7,'#a9b1ba');gr.addColorStop(1,'#444a50');g.fillStyle=gr;rr(x,y,w,h,h/2);g.fill();g.strokeStyle='#20252b';g.lineWidth=2;g.stroke();
+ g.save();rr(x+4,y+4,w-8,h-8,h/2-4);g.clip();g.fillStyle='rgba(10,20,30,.55)';g.fillRect(x,y,w,h);const ly=y+h-(h-8)*fill;g.fillStyle=col;g.globalAlpha=.85;g.fillRect(x,ly,w,h);g.globalAlpha=1;
+ g.strokeStyle='rgba(255,255,255,.5)';g.beginPath();g.moveTo(x,ly+Math.sin(tt*3)*1.5);g.lineTo(x+w,ly+Math.cos(tt*3)*1.5);g.stroke();g.restore();}
+function exch(x,y,w,h,hot,cold){metal(x,y,w,h,h/3,false);g.strokeStyle='#33414f';g.lineWidth=1;for(let k=1;k<7;k++){g.beginPath();g.moveTo(x+w*k/7,y+3);g.lineTo(x+w*k/7,y+h-3);g.stroke();}
+ g.fillStyle=hot;g.fillRect(x+w*.05,y+h*.42,w*.9,h*.16);g.fillStyle='#34495e';g.fillRect(x-10,y+2,10,h-4);g.fillRect(x+w,y+2,10,h-4);g.fillStyle=cold;g.globalAlpha=.9;g.fillRect(x-8,y+6,6,h-12);g.globalAlpha=1;}
+function tank(x,y,w,h,fill,col,lab){const gr=g.createLinearGradient(x,y,x+w,y);gr.addColorStop(0,'#555');gr.addColorStop(.35,'#f0f3f6');gr.addColorStop(1,'#4a5057');g.fillStyle=gr;rr(x,y,w,h,12);g.fill();g.strokeStyle='#222';g.lineWidth=2;g.stroke();
+ g.save();rr(x+3,y+3,w-6,h-6,10);g.clip();g.fillStyle=col;g.globalAlpha=.55;g.fillRect(x,y+h*(1-fill),w,h);g.restore();g.globalAlpha=1;g.fillStyle='#223';g.font='bold 11px sans-serif';g.textAlign='center';g.fillText(lab,x+w/2,y+h+14);g.textAlign='left';}
+function platform(x,y,w){g.fillStyle='#34393f';g.fillRect(x,y,w,5);g.strokeStyle='#e3b40f';g.lineWidth=2;g.beginPath();g.moveTo(x,y-26);g.lineTo(x+w,y-26);g.moveTo(x,y-13);g.lineTo(x+w,y-13);g.stroke();for(let k=0;k<=w;k+=w/4){g.beginPath();g.moveTo(x+k,y);g.lineTo(x+k,y-26);g.stroke();}}
+function drawPlant(){tt+=0.016;const W=cv.width,H=cv.height;const r=state.res;
+ let gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#16314d');gr.addColorStop(.55,'#4b7aa5');gr.addColorStop(1,'#c9a97a');g.fillStyle=gr;g.fillRect(0,0,W,H);
+ g.fillStyle='rgba(20,30,45,.55)';for(let k=0;k<9;k++){const x=30+k*160;g.fillRect(x,560-((k*53)%120),26,200);g.fillRect(x+40,600-((k*37)%90),44,160);if(k%2)g.fillRect(x+90,520,10,240);}
+ g.fillStyle='rgba(255,200,120,.9)';g.fillRect(1370,470,6,5);// flare-like lights
+ g.fillStyle='#575b61';g.fillRect(0,770,W,130);g.fillStyle='#464a50';for(let k=0;k<W;k+=90)g.fillRect(k,770,2,130);g.fillStyle='#e3b40f';g.fillRect(0,768,W,3);
+ const Tmin=r?Math.min(...r.T):300,Tmax=r?Math.max(...r.T):400;
+ // foundation & skirt
+ g.fillStyle='#3a3d42';g.fillRect(540,752,170,20);metal(565,690,120,64,4);g.fillStyle='#222';for(let k=0;k<6;k++)g.fillRect(572+k*20,742,8,10);
+ // column shell
+ const cx=565,cw=120,cy=112,ch=585;metal(cx,cy,cw,ch,14);
+ g.fillStyle='rgba(30,40,55,.18)';for(let y=cy+40;y<cy+ch-20;y+=58)g.fillRect(cx,y,cw,6);
+ // heads
+ for(const hy of[cy,cy+ch]){const hg=g.createLinearGradient(cx,0,cx+cw,0);hg.addColorStop(0,'#555c63');hg.addColorStop(.4,'#f2f5f8');hg.addColorStop(1,'#4a5056');g.fillStyle=hg;g.beginPath();g.ellipse(cx+cw/2,hy,cw/2,20,0,0,7);g.fill();g.strokeStyle='#20252b';g.lineWidth=2;g.stroke();}
+ // cutaway window
+ const wx=cx+16,wy=cy+36,ww=cw-32,wh=ch-66;g.fillStyle='#0b1118';rr(wx,wy,ww,wh,6);g.fill();g.strokeStyle='#111';g.lineWidth=3;g.stroke();
+ g.save();rr(wx,wy,ww,wh,6);g.clip();
+ const NN=r?r.N:12;const show=[];const ns=Math.min(NN,16);for(let k=0;k<ns;k++)show.push(Math.round(k*(NN-1)/(ns-1||1)));
+ const ph=wh/ns;
+ show.forEach((j,k)=>{const y0=wy+k*ph;const col=r?tcol(r.T[j],Tmin,Tmax):'#456';
+  g.fillStyle='rgba(255,255,255,.04)';g.fillRect(wx,y0,ww,ph);
+  const ly=y0+ph-9;g.fillStyle=col;g.globalAlpha=.9;g.fillRect(wx+(k%2?10:0),ly-ph*.3,ww-10,ph*.3);g.globalAlpha=1;
+  g.fillStyle='rgba(255,255,255,.35)';g.fillRect(wx+(k%2?10:0),ly-ph*.3,ww-10,2);
+  g.fillStyle='#c8ced4';g.fillRect(wx,ly,ww-(k%2?0:10),4);g.fillStyle='#7d868f';g.fillRect(k%2?wx:wx+ww-10,y0+ph*.3,10,ph*.7);
+  g.fillStyle='#fff';g.font='9px monospace';g.fillText(String(j+1),wx+3,y0+11);});
+ // bubbles
+ bub.forEach((b,i)=>{const k=Math.floor(b.b*ns);const y0=wy+k*ph;const prog=(b.a+tt*.55*b.s)%1;const x=wx+8+((b.b*977+i*13)%1)*(ww-16)+Math.sin(tt*5+i)*2;const y=y0+ph-9-prog*ph*.95;
+  g.fillStyle='rgba(255,255,255,'+(.6*(1-prog))+')';g.beginPath();g.arc(x,y,1.5+b.s*1.4,0,7);g.fill();});
+ g.restore();
+ // glass glare
+ const gl=g.createLinearGradient(wx,0,wx+ww,0);gl.addColorStop(0,'rgba(255,255,255,.25)');gl.addColorStop(.25,'rgba(255,255,255,0)');g.fillStyle=gl;g.fillRect(wx,wy,ww,wh);
+ // bolts
+ g.fillStyle='#333';for(let k=0;k<12;k++){g.beginPath();g.arc(wx-6,wy+10+k*(wh-20)/11,2.5,0,7);g.arc(wx+ww+6,wy+10+k*(wh-20)/11,2.5,0,7);g.fill();}
+ // platforms/ladder
+ [260,420,580].forEach(y=>platform(685,y,70));g.strokeStyle='#4d535a';g.lineWidth=3;g.beginPath();g.moveTo(745,150);g.lineTo(745,752);g.moveTo(718,150);g.lineTo(718,752);g.stroke();g.lineWidth=1.5;for(let y=160;y<752;y+=14){g.beginPath();g.moveTo(718,y);g.lineTo(745,y);g.stroke();}
+ const fsY=r?wy+show.reduce((b,j,k)=>Math.abs(j-(r.fs-1))<Math.abs(show[b]-(r.fs-1))?k:b,0)*ph+ph*.6:cy+300;
+ const fl=r?r.F:27.7;
+ // piping
+ const pc='#5f7f9e',vc='#d9a548',cwc='#2e86c1',stc='#b9c3cc';
+ // feed
+ pipe([[150,fsY],[500,fsY],[cx-4,fsY]],pc,9,true);
+ // feed preheater
+ exch(250,fsY-22,150,44,'#e67e22','#2e86c1');pipe([[330,fsY+40],[330,fsY+22]],stc,5,false);pipe([[330,fsY-22],[330,fsY-70],[430,fsY-70]],stc,5,true);g.fillStyle='#fff';g.font='10px sans-serif';g.fillText('E-101 feed preheater',250,fsY+60);
+ tank(30,fsY-60,100,120,.8,'#8e7a3a','Feed tank T-100');pump(150,fsY+30);valve(480,fsY,0);
+ tag(440,fsY-60,'FIC-101',r?(r.Fk.toFixed(1)+' kmol/h'):'--');tag(520,fsY+70,'TI-102',r?((r.Tfeed-273.15).toFixed(1)+' C'):'--');
+ // overhead
+ pipe([[625,cy-18],[625,50],[815,50]],vc,12,true);
+ g.fillStyle='#fff';g.font='bold 11px sans-serif';g.fillText('overhead vapor',650,42);
+ exch(815,26,190,50,'#d9a548','#2e86c1');pipe([[860,100],[860,76]],cwc,6,true);pipe([[960,26],[960,5],[1040,5]],cwc,6,true,true);
+ g.fillStyle='#fff';g.font='10px sans-serif';g.fillText('E-102 condenser (CW)',830,95);
+ pipe([[1005,52],[1130,52],[1130,150]],'#4aa3d9',9,true);
+ hvessel(1030,150,200,76,r?0.55:0.3,'#4aa3d9');g.fillStyle='#fff';g.fillText('V-101 reflux drum',1050,246);
+ // legs
+ g.fillStyle='#333';g.fillRect(1060,226,8,26);g.fillRect(1190,226,8,26);
+ pipe([[1130,226],[1130,300],[1030,300]],'#4aa3d9',8,true);pump(1000,300);
+ // reflux back
+ pipe([[978,300],[900,300],[900,142],[cx+cw-10,142]],'#4aa3d9',7,true,true);valve(900,220,Math.PI/2);
+ tag(870,180,'FIC-102',r?((r.L[0]*3.6).toFixed(1)+' kmol/h'):'--');
+ // distillate
+ pipe([[1130,300],[1130,380],[1290,380]],'#7ec8e3',7,true);valve(1210,380,0);tank(1290,320,95,120,r?Math.min(.95,.25+r.D/r.F):.4,'#7ec8e3','Distillate TK-201');
+ // vent
+ pipe([[1200,150],[1200,110],[1330,110]],'#aaa',3,false);
+ // reboiler
+ const rbx=800,rby=672;pipe([[cx,rby+6],[500,rby+6],[500,730],[800,730]],'#8a5a3a',9,true);
+ hvessel(rbx,rby-6,210,70,.7,r?tcol(r.T[NN-1],Tmin,Tmax):'#c0722e');g.fillStyle='#fff';g.fillText('E-103 reboiler (kettle)',rbx+20,rby+82);
+ pipe([[rbx+10,rby+28],[500,rby+28],[500,rby+10],[cx-4,rby+10]],vc,8,true,true);
+ // steam
+ pipe([[920,rby-6],[920,560],[1060,560],[1060,500]],stc,6,true,true);valve(920,610,Math.PI/2);g.fillStyle='#fff';g.font='10px sans-serif';g.fillText('LP steam',1070,500);
+ for(let k=0;k<8;k++){g.fillStyle='rgba(255,255,255,'+(.25-.025*((tt*30+k*3)%8))+')';g.beginPath();g.arc(1060+Math.sin(tt*3+k)*10,490-((tt*40+k*11)%60),6+k%3,0,7);g.fill();}
+ pipe([[980,rby+60],[980,745],[1060,745]],'#7f8c8d',4,true);
+ tag(960,590,'FIC-103',r?((r.Qr/1e6).toFixed(2)+' MW'):'--');
+ // bottoms
+ pipe([[600,752],[600,785],[760,785],[760,742],[1090,742]],'#b3761e',8,true);pump(700,785);valve(1010,742,0);
+ pipe([[1090,742],[1150,742]],'#b3761e',8,true);exch(1090,722,120,40,'#b3761e','#2e86c1');tank(1290,630,95,120,r?Math.min(.95,.25+r.B/r.F):.4,'#b3761e','Bottoms TK-202');pipe([[1220,742],[1300,742]],'#7a5518',7,true);
+ // instruments
+ const TT=r?(r.T[0]-273.15).toFixed(1)+' C':'--',TB=r?(r.T[NN-1]-273.15).toFixed(1)+' C':'--';
+ tag(625,80,'TI-101',TT);tag(515,670,'TI-103',TB);tag(1105,285,'LIC-101');tag(1010,740+40,'LIC-102');
+ tag(1260,300,'AI-101',r?('xD '+r.xD[0].toFixed(3)):'--');tag(1000,150,'PI-101',r?(r.sys.Pk.toFixed(0)+' kPa'):'--');
+ // column tag
+ g.fillStyle='#0b1118';g.fillRect(cx-20,cy+ch+30,160,30);g.fillStyle='#e6eef7';g.font='bold 12px sans-serif';g.fillText('C-101  '+(r?r.N+' stages':''),cx-10,cy+ch+50);
+ // legend
+ if(r){const lg=g.createLinearGradient(30,0,230,0);for(let k=0;k<=10;k++)lg.addColorStop(k/10,tcol(Tmin+(Tmax-Tmin)*k/10,Tmin,Tmax));g.fillStyle=lg;g.fillRect(30,24,200,12);g.fillStyle='#fff';g.font='11px sans-serif';g.fillText('Tray temperature: '+(Tmin-273.15).toFixed(0)+' C  ->  '+(Tmax-273.15).toFixed(0)+' C',30,52);}
+ // hover tooltip
+ if(hover&&r){const mx=hover.x,my=hover.y;if(mx>wx&&mx<wx+ww&&my>wy&&my<wy+wh){const k=Math.floor((my-wy)/ph);const j=show[Math.min(k,ns-1)];
+  const lines=['Stage '+(j+1),'T = '+(r.T[j]-273.15).toFixed(2)+' C','V = '+r.V[j].toFixed(1)+'  L = '+r.L[j].toFixed(1)+' mol/s',...r.names.map((n,i)=>n+'  x='+r.x[j][i].toFixed(4)+' y='+r.y[j][i].toFixed(4))];
+  const bw=250,bh=18*lines.length+10;g.fillStyle='rgba(5,12,8,.95)';g.fillRect(mx+14,my-10,bw,bh);g.strokeStyle='#39ff6a';g.strokeRect(mx+14,my-10,bw,bh);g.fillStyle='#39ff6a';g.font='12px monospace';lines.forEach((l,i)=>g.fillText(l,mx+20,my+6+i*18));}}
+ requestAnimationFrame(drawPlant);}
+cv.onmousemove=e=>{const b=cv.getBoundingClientRect();hover={x:(e.clientX-b.left)*cv.width/b.width,y:(e.clientY-b.top)*cv.height/b.height};};cv.onmouseleave=()=>hover=null;
+window.onload=()=>{buildInputs();$('lang').onclick=()=>{LANG=AR_ON()?'en':'ar';localStorage.setItem('lang',LANG);$('log').textContent='';applyLang();if(state.res){summary();renderPane(document.querySelector('.tab.on').dataset.p);applyLang();}};applyLang();tabs();$('go').onclick=go;$('fug').onclick=fugEst;$('swp').onclick=sweep;$('csv').onclick=csv;$('spec').onchange=()=>{$('purrow').style.display=$('spec').value==='purity'?'flex':'none';};
+ $('b3reset').onclick=resetView;document.querySelectorAll('.pre').forEach(b=>b.onclick=()=>applyPreset(b.dataset.k));$('enth').onchange=go;
+ applyPreset('bt',false);go();drawPlant();};
+const PRESETS={bt:{c:['benzene','toluene'],N:23,fs:12,R:1.71,DF:0.5},pe:{c:['n-pentane','n-hexane'],N:21,fs:11,R:1.42,DF:0.5},he:{c:['n-hexane','n-heptane'],N:24,fs:12,R:1.9,DF:0.5}};
+function applyPreset(k,doRun){const p=PRESETS[k];ALL.forEach((n,i)=>{const on=p.c.includes(n);$('c_'+i).checked=on;$('z_'+i).value=on?0.5:0;});refreshKeys();
+ $('F').value=360;$('P').value=101.325;$('q').value=1;$('N').value=p.N;$('fs').value=p.fs;$('R').value=p.R;$('DF').value=p.DF;$('spec').value='df';$('purrow').style.display='none';if(doRun!==false)go();}
+
+// ---------- 3D scene (software renderer on canvas 2D) ----------
+const c3=$('c3d'),g3=c3.getContext('2d');
+const cam={az:0.7,el:0.32,dist:46,auto:true,tx:3,ty:8,tz:0};let drag=null;
+const V=(x,y,z)=>({x,y,z});
+const sub=(a,b)=>V(a.x-b.x,a.y-b.y,a.z-b.z),add=(a,b)=>V(a.x+b.x,a.y+b.y,a.z+b.z),mul=(a,s)=>V(a.x*s,a.y*s,a.z*s),dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
+const cross=(a,b)=>V(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x),len=a=>Math.hypot(a.x,a.y,a.z),nor=a=>mul(a,1/(len(a)||1));
+const LIGHT=nor(V(-.45,.8,.55));
+function camPos(){return V(cam.tx+cam.dist*Math.cos(cam.el)*Math.sin(cam.az),cam.ty+cam.dist*Math.sin(cam.el),cam.tz+cam.dist*Math.cos(cam.el)*Math.cos(cam.az));}
+let CP,FW,RT,UP;
+const walk={on:false,x:-9,z:15,yaw:Math.atan2(9,-15),pitch:0,jx:0,jy:0,keys:{}};
+function setCam(){if(walk.on){CP=V(walk.x,1.7,walk.z);const cp=Math.cos(walk.pitch);FW=V(Math.sin(walk.yaw)*cp,Math.sin(walk.pitch),Math.cos(walk.yaw)*cp);}else{CP=camPos();FW=nor(sub(V(cam.tx,cam.ty,cam.tz),CP));}RT=nor(cross(FW,V(0,1,0)));UP=cross(RT,FW);}
+function prj(p){const d=sub(p,CP);const z=dot(d,FW);const f=Math.min(c3.height,c3.width*.75)*1.05/Math.max(z,.3);return{x:c3.width/2+dot(d,RT)*f,y:c3.height*.52-dot(d,UP)*f,z,f,bad:z<.3};}
+function shade(c,k){return`rgb(${Math.min(255,c[0]*k)|0},${Math.min(255,c[1]*k)|0},${Math.min(255,c[2]*k)|0})`;}
+function poly(pts,fill,stroke){if(pts.some(q=>q.bad))return;g3.beginPath();pts.forEach((q,i)=>i?g3.lineTo(q.x,q.y):g3.moveTo(q.x,q.y));g3.closePath();g3.fillStyle=fill;g3.fill();if(stroke){g3.strokeStyle=stroke;g3.lineWidth=.6;g3.stroke();}}
+function basis(a,b){const d=nor(sub(b,a));const u=Math.abs(d.y)>.9?V(1,0,0):V(0,1,0);const e1=nor(cross(d,u)),e2=cross(d,e1);return{d,e1,e2};}
+function cyl(a,b,r,col,o){o=o||{};const S=o.S||22,{d,e1,e2}=basis(a,b);const strips=[];
+ for(let k=0;k<S;k++){const t0=2*Math.PI*k/S,t1=2*Math.PI*(k+1)/S,tm=(t0+t1)/2;const n=add(mul(e1,Math.cos(tm)),mul(e2,Math.sin(tm)));
+  const mid=add(add(a,mul(sub(b,a),.5)),mul(n,r));const face=dot(n,nor(sub(CP,mid)));
+  if(o.cut&&face>o.cut)continue;const inner=face<0;if(inner&&!o.inner)continue;
+  const lam=Math.max(0,dot(n,LIGHT)),spec=Math.pow(Math.max(0,dot(n,nor(add(LIGHT,nor(sub(CP,mid)))))),24);
+  const kk=inner?.28:(.42+.62*lam+.55*spec*(o.metal?1:.3));
+  const p=[0,1].map(t=>[t0,t1].map(tt=>add(add(a,mul(sub(b,a),t)),mul(add(mul(e1,Math.cos(tt)),mul(e2,Math.sin(tt))),r))));
+  strips.push({kk,q:[prj(p[0][0]),prj(p[0][1]),prj(p[1][1]),prj(p[1][0])],face});}
+ return strips;}
+function drawStrips(st,col){st.sort((x,y)=>x.face-y.face);st.forEach(s=>poly(s.q,shade(col,s.kk),'rgba(0,0,0,.12)'));}
+function cap(p,d,e1,e2,r,col,k){const pts=[];for(let i=0;i<24;i++){const t=2*Math.PI*i/24;pts.push(prj(add(p,add(mul(e1,Math.cos(t)*r),mul(e2,Math.sin(t)*r)))));}
+ poly(pts,shade(col,k),'rgba(0,0,0,.35)');}
+function solidCyl(a,b,r,col,o){o=o||{};const{d,e1,e2}=basis(a,b);drawStrips(cyl(a,b,r,col,o),col);
+ [[a,mul(d,-1)],[b,d]].forEach(([p,n])=>{if(dot(n,nor(sub(CP,p)))>0)cap(p,n,e1,e2,r,col,.8+.4*Math.max(0,dot(n,LIGHT)));});}
+function sphere(p,r,col){const q=prj(p);if(q.bad)return;const R=r*q.f;const gr=g3.createRadialGradient(q.x-R*.35,q.y-R*.35,R*.1,q.x,q.y,R);gr.addColorStop(0,shade(col,1.6));gr.addColorStop(1,shade(col,.5));g3.fillStyle=gr;g3.beginPath();g3.arc(q.x,q.y,Math.max(R,1),0,7);g3.fill();}
+function ellipseDome(c,r,up,col){// elliptical head approximated by sphere cap rings
+ const sg=up?1:-1;for(let i=4;i>=0;i--){const t=i/5,rr=r*Math.sqrt(1-t*t*.55);const p=add(c,V(0,sg*r*.32*t,0));}}
+const objs=[];function item(center,fn){objs.push({d:dot(sub(center,CP),FW),fn});}
+const pipes=[];function tube(pts,r,col,flowCol){pipes.push({pts,r,col,flowCol});}
+function addPipe(pts,r,col,flowCol){for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1];item(mul(add(a,b),.5),()=>solidCyl(a,b,r,col,{S:10,metal:1}));if(i>0)item(a,()=>sphere(a,r*1.02,col));}pipes.push({pts,r,flowCol});}
+function polylineAt(pts,t){let L=0;const seg=[];for(let i=0;i<pts.length-1;i++){const l=len(sub(pts[i+1],pts[i]));seg.push(l);L+=l;}let d=((t%1)+1)%1*L;for(let i=0;i<seg.length;i++){if(d<=seg[i])return add(pts[i],mul(sub(pts[i+1],pts[i]),d/seg[i]));d-=seg[i];}return pts[pts.length-1];}
+const S3=()=>Math.max(1,c3.width/Math.max(1,c3.clientWidth));
+const TRL=[['Distillation column','عمود التقطير'],['Overhead condenser','المكثف العلوي'],['Reflux drum','خزان الارتجاع'],['Reflux pump','مضخة الارتجاع'],['Kettle reboiler','المرجل'],['Feed preheater','مسخّن التغذية'],['Feed tank','خزان التغذية'],['Distillate tank','خزان المقطّر'],['Bottoms tank','خزان القاع'],['Feed quality q','جودة التغذية q'],['Reflux ratio','نسبة الارتجاع'],['Reflux:','الارتجاع:'],['Reflux ','الارتجاع '],['Vapor in','البخار الداخل'],['Inlet T','حرارة الدخول'],['Bottom T','حرارة القاع'],['Boil-up','البخار المُولَّد'],['Overhead vapor','بخار القمة'],['Distillate','المقطّر'],['Bottoms','القاع'],['Feed','التغذية'],['Stages','المراحل'],['feed on','التغذية عند'],['Pressure','الضغط'],['Duty','الحِمل'],['Flow','التدفق'],['Service: reflux to column top','الخدمة: ارتجاع إلى قمة العمود'],['Enters stage','يدخل المرحلة'],['Status: stopped','الحالة: متوقفة'],['Parallel pump P-101B: stopped','المضخة الموازية P-101B: متوقفة'],['Top','القمة'],['Bottom','القاع'],['kmol/h','كمول/س'],['kPa','كيلوباسكال'],['Stem motion is an animation; valve sizing (Cv) is not modeled.','حركة الساق رسم توضيحي؛ تحجيم الصمام (Cv) غير مُنمذَج.'],['Flow (design basis)','التدفق'],['Steam to reboiler','بخار إلى المرجل'],['running','تعمل'],['stages','مرحلة'],['CW supply','ماء التبريد (دخول)'],['CW return','ماء التبريد (رجوع)']];
+function trl(s){if(!AR_ON())return s;TRL.forEach(([a,b])=>{s=s.split(a).join(b);});return s.replace(/(\d) C\b/g,'$1 °م').replace(/\bMW\b/g,'ميغاواط');}
+let sel3=null;
+function lab2(key,p,txt,col){if(sel3===key)label(p,txt,col);}
+function label(p,txt,col){const q=prj(p);if(q.bad)return;const S=S3();txt=trl(txt);g3.font='bold '+Math.round(13*S)+'px Segoe UI,Arial';const w=g3.measureText(txt).width+12*S,h=22*S;g3.fillStyle='rgba(8,14,22,.88)';g3.strokeStyle=col||'#39ff6a';g3.lineWidth=1.2;g3.beginPath();g3.roundRect?g3.roundRect(q.x-w/2,q.y-h/2,w,h,4):g3.rect(q.x-w/2,q.y-h/2,w,h);g3.fill();g3.stroke();g3.fillStyle=col||'#39ff6a';g3.textAlign='center';g3.fillText(txt,q.x,q.y+4.5*S);g3.textAlign='left';}
+function fit3(){const small=c3.clientWidth<700;const W=small?720:1400,H=small?980:820;if(c3.width!==W||c3.height!==H){c3.width=W;c3.height=H;}}
+function resetView(){cam.az=.7;cam.el=.32;cam.dist=46;cam.tx=3;cam.ty=8;cam.tz=0;cam.auto=!walk.on;sel3=null;if(walk.on){walk.x=-9;walk.z=15;walk.yaw=Math.atan2(9,-15);walk.pitch=0;}}
+let t3=0;
+function scene(){fit3();const r=state.res;t3+=.016;if(cam.auto&&!Object.keys(ptrs).length)cam.az+=.0022;setCam();objs.length=0;pipes.length=0;
+ const W=c3.width,H=c3.height;if(walk.on)stepWalk();
+ // ground and sky
+ const sky=g3.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#0e2238');sky.addColorStop(.55,'#4d7ba3');sky.addColorStop(1,'#cdb68d');g3.fillStyle=sky;g3.fillRect(0,0,W,H);
+ if(walk.on){const hz=prj(add(CP,V(FW.x,0,FW.z).x===0&&FW.z===0?V(0,0,1):mul(nor(V(FW.x,0,FW.z)),2000)));const hy=Math.max(0,Math.min(H,hz.y));const gg=g3.createLinearGradient(0,hy,0,H);gg.addColorStop(0,'#8a8e93');gg.addColorStop(1,'#4b4e53');g3.fillStyle=gg;g3.fillRect(0,hy,W,H-hy);}
+ else{poly([V(-60,0,-60),V(60,0,-60),V(60,0,60),V(-60,0,60)].map(prj),'#5d6066','#2a2d31');}
+ const line3=(a,b,col,w)=>{let za=dot(sub(a,CP),FW),zb=dot(sub(b,CP),FW);if(za<.3&&zb<.3)return;if(za<.3){a=add(a,mul(sub(b,a),(.3-za)/(zb-za)));}else if(zb<.3){b=add(b,mul(sub(a,b),(.3-zb)/(za-zb)));}const p=prj(a),q=prj(b);g3.strokeStyle=col;g3.lineWidth=w;g3.beginPath();g3.moveTo(p.x,p.y);g3.lineTo(q.x,q.y);g3.stroke();};
+ for(let i=-60;i<=60;i+=5){line3(V(i,.01,-60),V(i,.01,60),'rgba(255,255,255,.12)',1);line3(V(-60,.01,i),V(60,.01,i),'rgba(255,255,255,.12)',1);}
+ // background units: flare stack and tanks
+ item(V(-34,15,-30),()=>{solidCyl(V(-34,0,-30),V(-34,30,-30),.5,[150,155,160],{S:10,metal:1});const q=prj(V(-34,31.5,-30));if(!q.bad){for(let k=0;k<6;k++){g3.fillStyle=`rgba(255,${120+k*20},40,${.55-.07*k})`;g3.beginPath();g3.ellipse(q.x+Math.sin(t3*9+k)*3,q.y-k*5*q.f*.05,q.f*(.7-k*.08),q.f*(1.4-k*.15),0,0,7);g3.fill();}}});
+ [[-26,-18],[-34,-10],[30,-26],[38,12]].forEach(([x,z],i)=>item(V(x,3,z),()=>solidCyl(V(x,0,z),V(x,6+i,z),2.6,[205,210,216],{S:24,metal:1})));
+ // bund / pad
+ poly([V(-3,.02,-3),V(3,.02,-3),V(3,.02,3),V(-3,.02,3)].map(prj),'#8c8f94','#222');
+ const Tmin=r?Math.min(...r.T):300,Tmax=r?Math.max(...r.T):400;const NN=r?r.N:12;
+ // ---- column ----
+ const CR=1.25,CH=18;const cA=V(0,.4,0),cB=V(0,CH,0);
+ item(V(0,CH/2,0),()=>{const{d,e1,e2}=basis(cA,cB);const S=36;
+  drawStrips(cyl(cA,cB,CR,[200,206,214],{S,inner:true,metal:1,cut:.55}),[200,206,214]);
+  const ns=Math.min(NN,18);const show=[];for(let k=0;k<ns;k++)show.push(Math.round(k*(NN-1)/(ns-1||1)));
+  for(let k=ns-1;k>=0;k--){const j=show[k];const y=CH-1.4-(k/(ns-1||1))*(CH-3);const c=r?tcol3(r.T[j],Tmin,Tmax):[70,110,150];
+   const pts=[];for(let i=0;i<30;i++){const t=2*Math.PI*i/30;pts.push(prj(V(Math.cos(t)*(CR-.04),y,Math.sin(t)*(CR-.04))));}
+   poly(pts,`rgba(${c[0]},${c[1]},${c[2]},.92)`,'rgba(255,255,255,.55)');
+   const p2=[];for(let i=0;i<30;i++){const t=2*Math.PI*i/30;p2.push(prj(V(Math.cos(t)*(CR-.04),y-.06,Math.sin(t)*(CR-.04))));}
+   g3.strokeStyle='#cfd5db';g3.lineWidth=2;g3.beginPath();p2.forEach((q,i)=>i?g3.lineTo(q.x,q.y):g3.moveTo(q.x,q.y));g3.closePath();g3.stroke();
+   for(let b=0;b<7;b++){const ph=((t3*.6+b*.31+k*.17)%1);const ang=b*2.4+k;const pp=prj(V(Math.cos(ang)*(CR-.4)*((b%3)/3+.2),y+ph*((CH-3)/ns)*.9,Math.sin(ang)*(CR-.4)*((b%3)/3+.2)));if(pp.bad)continue;g3.fillStyle=`rgba(255,255,255,${.7*(1-ph)})`;g3.beginPath();g3.arc(pp.x,pp.y,Math.max(1.2,pp.f*.05),0,7);g3.fill();}
+   if(k%3===0)lab2('C-101',V(CR+.1,y,0),'#'+(j+1),'#9fd');}
+  drawStrips(cyl(cA,cB,CR,[200,206,214],{S,metal:1,cut:.55}).filter(s=>s.face>=0),[200,206,214]);
+  // insulation bands
+  for(let y=2;y<CH;y+=2.6){const a=V(0,y,0),b=V(0,y+.18,0);drawStrips(cyl(a,b,CR+.03,[90,96,104],{S:20,cut:.55}).filter(s=>s.face>=0),[90,96,104]);}
+  // heads
+  [[cB,1],[cA,-1]].forEach(([p,sg])=>{const dome=add(p,V(0,sg*.55,0));const q0=prj(p),q1=prj(dome);const rr=CR*q0.f;const gr=g3.createRadialGradient(q1.x-rr*.3,q1.y-rr*.3,2,q1.x,q1.y,rr*1.1);gr.addColorStop(0,'#f5f8fb');gr.addColorStop(1,'#59616a');g3.fillStyle=gr;
+   const pts=[];for(let i=0;i<30;i++){const t=2*Math.PI*i/30;pts.push(prj(add(p,V(Math.cos(t)*CR,0,Math.sin(t)*CR))));}const top=[];for(let i=0;i<30;i++){const t=2*Math.PI*i/30;top.push(prj(add(p,V(Math.cos(t)*CR*.55,sg*.5,Math.sin(t)*CR*.55))));}
+   if(sg>0){poly(pts,gr,'#222');poly(top,'#c9d0d7','#333');}});
+  });
+ // platforms
+ [6.5,11.5,15.5].forEach(y=>item(V(0,y,0),()=>{if(walk.on&&dot(sub(V(0,y,0),CP),FW)<4)return;const pts=[];for(let i=0;i<40;i++){const t=2*Math.PI*i/40;pts.push(prj(V(Math.cos(t)*2.7,y,Math.sin(t)*2.7)));}const inn=[];for(let i=0;i<40;i++){const t=2*Math.PI*i/40;inn.push(prj(V(Math.cos(t)*CR,y,Math.sin(t)*CR)));}
+  poly(pts,'rgba(60,66,72,.9)','#222');poly(inn,'rgba(0,0,0,0)');g3.strokeStyle='#e3b40f';g3.lineWidth=2.2;for(const h of[0,1.0]){g3.beginPath();for(let i=0;i<=40;i++){const t=2*Math.PI*i/40;const q=prj(V(Math.cos(t)*2.7,y+h,Math.sin(t)*2.7));i?g3.lineTo(q.x,q.y):g3.moveTo(q.x,q.y);}g3.stroke();}
+  for(let i=0;i<10;i++){const t=2*Math.PI*i/10;const a=prj(V(Math.cos(t)*2.7,y,Math.sin(t)*2.7)),b=prj(V(Math.cos(t)*2.7,y+1,Math.sin(t)*2.7));g3.beginPath();g3.moveTo(a.x,a.y);g3.lineTo(b.x,b.y);g3.stroke();}}));
+ // ladder
+ item(V(2,8,0),()=>{if(walk.on&&dot(sub(V(2,8,0),CP),FW)<4)return;[-.3,.3].forEach(z=>{const a=prj(V(CR+.9,.4,z)),b=prj(V(CR+.9,CH-1,z));g3.strokeStyle='#4b5157';g3.lineWidth=3;g3.beginPath();g3.moveTo(a.x,a.y);g3.lineTo(b.x,b.y);g3.stroke();});
+  for(let y=.8;y<CH-1;y+=.5){const a=prj(V(CR+.9,y,-.3)),b=prj(V(CR+.9,y,.3));g3.strokeStyle='#4b5157';g3.lineWidth=1.5;g3.beginPath();g3.moveTo(a.x,a.y);g3.lineTo(b.x,b.y);g3.stroke();}});
+ // overhead condenser
+ const ovh=[V(0,CH+.3,0),V(0,CH+2.8,0),V(4,CH+2.8,0)];addPipe(ovh,.35,[217,165,72],'#ffd27a');
+ item(V(8,CH+2.8,0),()=>{solidCyl(V(4,CH+2.8,0),V(11,CH+2.8,0),1.0,[190,198,206],{S:26,metal:1});[V(5,CH+3.8,0),V(10,CH+3.8,0)].forEach(p=>solidCyl(p,add(p,V(0,1.4,0)),.28,[46,134,193],{S:10}));lab2('E-102',V(7.5,CH+5.1,0),'E-102 Overhead condenser','#6cf');});
+ // reflux drum
+ item(V(14,11,0),()=>{solidCyl(V(14,10,-3.5),V(14,10,3.5),1.5,[190,198,206],{S:26,metal:1});solidCyl(V(12.8,0,-2),V(12.8,8.5,-2),.2,[70,75,80],{S:8});solidCyl(V(12.8,0,2),V(12.8,8.5,2),.2,[70,75,80],{S:8});lab2('V-101',V(14,12.6,0),'V-101 Reflux drum','#6cf');});
+ addPipe([V(11,CH+2.8,0),V(14,CH+2.8,0),V(14,11.5,0)],.3,[74,163,217],'#9ee0ff');
+ // pump & reflux line
+ item(V(15,.8,6),()=>pump3(14,6,!!r,'P-101A'));item(V(15,.8,10.5),()=>pump3(14,10.5,false,'P-101B'));
+ addPipe([V(14,8.5,0),V(14,.8,0),V(14,.8,6),V(13,.8,6)],.28,[74,163,217],'#9ee0ff');
+ addPipe([V(13,.8,6),V(13,.8,8),V(-0,.8,8),V(0,.8,5),V(0,CH-.8,CR+1.6),V(0,CH-.8,CR)].slice(0,5).concat([V(0,CH-.6,CR+1.6),V(0,CH-.6,CR-.2)]),.28,[74,163,217],'#9ee0ff');
+ // distillate tank
+ item(V(24,4,-8),()=>{solidCyl(V(24,0,-8),V(24,8,-8),3,[225,230,235],{S:30,metal:1});const f=r?Math.min(.9,.25+r.D/r.F):.4;lab2('TK-201',V(24,9.5,-8),'TK-201 Distillate tank','#7ec8e3');});
+ addPipe([V(14,10,3.5),V(14,10,6),V(24,10,6),V(24,10,-8),V(24,8,-8)].slice(0,3).concat([V(22,10,6),V(22,3.5,6),V(22,3.5,-8),V(21.1,3.5,-8)]),.22,[126,200,227],'#d4f1ff');
+ // feed tank + exchanger + feed line
+ item(V(-18,4,0),()=>{solidCyl(V(-18,0,0),V(-18,8,0),2.8,[225,230,235],{S:30,metal:1});lab2('TK-100',V(-18,9.5,0),'TK-100 Feed tank','#e3b40f');});
+ const fy=r?CH-1.4-((r.fs-1)/(Math.max(1,NN-1)))*(CH-3):9;
+ item(V(-9,fy,0),()=>{solidCyl(V(-12,fy,0),V(-6,fy,0),.9,[190,198,206],{S:24,metal:1});lab2('E-101',V(-9,fy+1.8,0),'E-101 Feed preheater','#6cf');});
+ addPipe([V(-15.2,1,0),V(-14,1,0),V(-14,fy,0),V(-12,fy,0)],.28,[95,127,158],'#bcd6ee');addPipe([V(-6,fy,0),V(-CR-.1,fy,0)],.28,[95,127,158],'#bcd6ee');
+ // reboiler
+ item(V(6,2,6),()=>{solidCyl(V(2,2.2,6),V(11,2.2,6),1.6,[190,198,206],{S:28,metal:1});lab2('E-103',V(6.5,4.8,6),'E-103 Kettle reboiler','#fa6');
+  const sp=prj(V(8,7,6));for(let k=0;k<10;k++){const ph=(t3*.5+k*.1)%1;const q=prj(V(8+Math.sin(t3*2+k)*.4,3.8+ph*4,6));if(q.bad)continue;g3.fillStyle=`rgba(255,255,255,${.35*(1-ph)})`;g3.beginPath();g3.arc(q.x,q.y,q.f*(.2+ph*.5),0,7);g3.fill();}});
+ addPipe([V(0,.6,0),V(-1.3,.6,0),V(-1.3,1.6,6),V(2,1.8,6)].slice(0,2).concat([V(-1.5,.6,6),V(2,1.6,6)]),.3,[138,90,58],'#e9b289');
+ addPipe([V(2.4,3.6,6),V(-.2,3.6,6),V(-.2,2.2,.1),V(0,2.2,0)],.3,[217,165,72],'#ffd27a');
+ addPipe([V(8,3.8,6),V(8,10,6),V(12,10,6)],.2,[185,195,204],'#fff');
+ // bottoms tank
+ item(V(24,4,8),()=>{solidCyl(V(24,0,8),V(24,8,8),3,[225,230,235],{S:30,metal:1});lab2('TK-202',V(24,9.5,8),'TK-202 Bottoms tank','#e0a458');});
+ addPipe([V(0,.5,0),V(0,.5,-3),V(20,.5,-3),V(20,.5,8),V(21,.5,8)],.25,[179,118,30],'#f3c88a');
+ // valves, gauges, level glasses, cooling water
+ item(V(-14.6,1,0),()=>valve3(V(-14.6,1,0),r?'FV-101 '+(r.F*3.6).toFixed(0)+' kmol/h':null));
+ item(V(6.5,.8,8),()=>valve3(V(6.5,.8,8),r?'FV-102 '+(r.R*r.D*3.6).toFixed(0)+' kmol/h':null));
+ item(V(19,10,6),()=>valve3(V(19,10,6),r?'FV-104 '+(r.D*3.6).toFixed(0)+' kmol/h':null));
+ item(V(10,10,6),()=>valve3(V(10,10,6),r?'FV-103 steam, Qr '+(r.Qr/1e6).toFixed(2)+' MW':null));
+ item(V(10,.5,-3),()=>valve3(V(10,.5,-3),r?'FV-105 '+(r.B*3.6).toFixed(0)+' kmol/h':null));
+ item(V(2.4,15,1),()=>gauge(V(2.3,15,1.3),r?r.T[0]-273.15:80,0,200,'TI '+(r?(r.T[0]-273.15).toFixed(0):'--')));
+ item(V(2.4,3,1),()=>gauge(V(2.3,3,1.3),r?r.sys.Pk:101,0,300,'PI '+(r?r.sys.Pk:101).toFixed(0)+' kPa'));
+ item(V(2.4,1.2,1),()=>gauge(V(2.3,1.2,1.3),r?r.T[NN-1]-273.15:110,0,200,'TI '+(r?(r.T[NN-1]-273.15).toFixed(0):'--')));
+ item(V(27.5,4,-8),()=>lvl3(27.6,-8,8,.55,[126,200,227]));item(V(27.5,4,8),()=>lvl3(27.6,8,8,.5,[224,164,88]));item(V(-14.6,4,0),()=>lvl3(-14.6,0,8,.7,[200,180,90]));
+ addPipe([V(10,CH+5.2,0),V(10,CH+6.6,0),V(16,CH+6.6,0)],.22,[46,134,193],'#8fd3ff');addPipe([V(5,CH+5.2,0),V(5,CH+6.8,0),V(-3,CH+6.8,0)],.22,[46,134,193],'#8fd3ff');
+ item(V(13,CH+6.6,0),()=>{lab2('E-102',V(14,CH+7.6,0),'CW supply','#6cf');lab2('E-102',V(-1,CH+7.8,0),'CW return','#6cf');});
+ // pipes flow particles drawn last within depth: add as items
+ pipes.forEach(p=>{item(p.pts[0],()=>{for(let k=0;k<7;k++){const q=prj(polylineAt(p.pts,t3*.12+k/7));if(q.bad)continue;g3.fillStyle=p.flowCol;g3.beginPath();g3.arc(q.x,q.y,Math.max(1.5,p.r*q.f*.55),0,7);g3.fill();}});});
+ objs.sort((a,b)=>b.d-a.d);objs.forEach(o=>o.fn());
+ // overlay
+ lab2('C-101',V(0,CH+1.5,0),'C-101  '+(r?r.N+' stages':''),'#fff');
+ if(r&&$('s3lab').checked){const k3=v=>(v*3.6).toFixed(1)+' kmol/h';
+  label(V(0,CH+.2,CR+2.3),'Top '+(r.T[0]-273.15).toFixed(1)+' C','#39ff6a');label(V(0,-.2,CR+2.3),'Bottom '+(r.T[NN-1]-273.15).toFixed(1)+' C','#39ff6a');
+  label(V(7.5,CH+7,0),'Qc '+(r.Qc/1e6).toFixed(2)+' MW','#39ff6a');label(V(6.5,6.8,6),'Qr '+(r.Qr/1e6).toFixed(2)+' MW','#39ff6a');
+  label(V(-13,fy+1.4,0),'Feed '+k3(r.F),'#e3b40f');label(V(22,11.4,6),'Distillate '+k3(r.D)+'  xD '+r.xD[0].toFixed(4),'#d4f1ff');label(V(14,-.4,-4.5),'Bottoms '+k3(r.B)+'  xB '+r.xB[r.names.length-1].toFixed(4),'#f3c88a');
+  lab2('E-102',V(2,CH+4.2,0),'Overhead vapor '+k3(r.V[0])+'  '+(r.T[0]-273.15).toFixed(1)+' C','#ffd27a');lab2('V-101',V(14,13.3,0),'Reflux '+k3(r.R*r.D),'#9ee0ff');lab2('E-103',V(3,.2,6),'Boil-up '+k3(r.V[NN-1]),'#e9b289');}
+ if(!walk.on&&sel3&&r){const h=HS.find(q=>q.k===sel3);if(h){const a=prj(V(h.x,h.y,h.z)),S=S3();if(!a.bad){g3.strokeStyle='#ffd27a';g3.lineWidth=3;g3.beginPath();g3.arc(a.x,a.y,(26+4*Math.sin(t3*6))*S,0,7);g3.stroke();}card3(h,r,W);}}
+ if(walk.on)hud3(W,H);
+ if(r){const S=S3(),lw=230*S,lx=W-lw-14*S,ly=H-52*S;const lg=g3.createLinearGradient(lx,0,lx+lw,0);for(let k=0;k<=10;k++){const cc=tcol3(Tmin+(Tmax-Tmin)*k/10,Tmin,Tmax);lg.addColorStop(k/10,`rgb(${cc[0]},${cc[1]},${cc[2]})`);}
+  g3.fillStyle='rgba(8,14,22,.78)';g3.fillRect(lx-8*S,ly-26*S,lw+16*S,60*S);g3.fillStyle=lg;g3.fillRect(lx,ly,lw,12*S);g3.strokeStyle='#fff';g3.lineWidth=1;g3.strokeRect(lx,ly,lw,12*S);
+  g3.fillStyle='#fff';g3.font='bold '+Math.round(12*S)+'px sans-serif';g3.fillText(T('Tray temperature (C)'),lx,ly-8*S);g3.font=Math.round(12*S)+'px sans-serif';g3.textAlign='left';g3.fillText((Tmin-273.15).toFixed(0),lx,ly+28*S);g3.textAlign='center';g3.fillText(((Tmin+Tmax)/2-273.15).toFixed(0),lx+lw/2,ly+28*S);g3.textAlign='right';g3.fillText((Tmax-273.15).toFixed(0),lx+lw,ly+28*S);g3.textAlign='left';}
+}
+function tcol3(v,lo,hi){const t=Math.max(0,Math.min(1,(v-lo)/(hi-lo)));const h=(240-240*t)/360,s=.85,l=.52;const f=(n)=>{const k=(n+h*12)%12;const a=s*Math.min(l,1-l);return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1))));};return[f(0),f(8),f(4)];}
+
+function rotor(p,r,ang,nb,col){const e1=V(0,1,0),e2=V(0,0,1);for(let i=0;i<nb;i++){const t=ang+2*Math.PI*i/nb;const dir=add(mul(e1,Math.cos(t)),mul(e2,Math.sin(t))),pp=add(mul(e1,-Math.sin(t)),mul(e2,Math.cos(t)));
+ poly([prj(add(p,mul(pp,r*.12))),prj(add(add(p,mul(dir,r)),mul(pp,r*.30))),prj(add(add(p,mul(dir,r)),mul(pp,-r*.04))),prj(add(p,mul(pp,-r*.12)))],shade(col,.9+.2*Math.cos(t)),'rgba(0,0,0,.4)');}}
+function pump3(x,z,run,tag,lampCol){const y=.8,vib=run?Math.sin(t3*60)*.012:0;const a=V(x-1,y+vib,z),m=V(x+1,y+vib,z),e=V(x+3.2,y+vib,z);
+ solidCyl(a,m,.8,[47,125,79],{S:16});solidCyl(add(m,V(0,0,0)),add(m,V(.6,0,0)),.45,[230,200,40],{S:14});solidCyl(add(m,V(.6,0,0)),e,.7,[27,58,107],{S:16,metal:1});
+ solidCyl(V(x-1.2,0,z-.9),V(x-1.2,y-.4,z-.9),.12,[60,60,60],{S:6});
+ for(let k=0;k<5;k++){const q=add(V(x+1.0+k*.45,y,z),V(0,0,0));solidCyl(add(q,V(0,.55,0)),add(q,V(0,.72,0)),.5,[20,40,90],{S:12});}
+ const ang=run?t3*22:0;
+ if(CP.x>x+3.3)rotor(V(x+3.22,y,z),.62,ang,6,[210,215,220]);
+ if(CP.x<x-1.02){const p=V(x-1.02,y,z);const e1=V(0,1,0),e2=V(0,0,1);for(let i=0;i<4;i++){const t=ang*1.0+Math.PI*i/2;const d=add(mul(e1,Math.cos(t)*.6),mul(e2,Math.sin(t)*.6));const q0=prj(p),q1=prj(add(p,d));if(!q0.bad&&!q1.bad){g3.strokeStyle='#fff';g3.lineWidth=3;g3.beginPath();g3.moveTo(q0.x,q0.y);g3.lineTo(q1.x,q1.y);g3.stroke();}}}
+ sphere(V(x+.2,y+1.15,z),.16,run?[40,230,90]:[220,50,50]);lab2(tag,V(x+1,y+2.1,z),tag+(run?' running':''),'#9d9');}
+function valve3(p,flowTxt){const w=.5+.35*Math.sin(t3*.9+p.x*.7);const y0=p.y;
+ solidCyl(add(p,V(-.55,0,0)),add(p,V(.55,0,0)),.5,[190,40,40],{S:14,metal:1});sphere(p,.62,[190,40,40]);
+ solidCyl(add(p,V(0,.5,0)),add(p,V(0,1.1,0)),.22,[90,95,100],{S:8});solidCyl(add(p,V(0,1.1,0)),add(p,V(0,2.4,0)),.07,[235,235,235],{S:6});
+ solidCyl(add(p,V(0,1.2+w*.9,0)),add(p,V(0,1.32+w*.9,0)),.16,[240,200,30],{S:8});
+ solidCyl(add(p,V(0,2.4,0)),add(p,V(0,3.1,0)),.62,[225,225,230],{S:16,metal:1});if(flowTxt)lab2(flowTxt.split(' ')[0],add(p,V(0,3.9,0)),flowTxt,'#ffd27a');}
+function gauge(p,val,lo,hi,txt){const q=prj(p);if(q.bad)return;const R=Math.max(10,q.f*.42);g3.fillStyle='#f4f4f0';g3.strokeStyle='#222';g3.lineWidth=2;g3.beginPath();g3.arc(q.x,q.y,R,0,7);g3.fill();g3.stroke();
+ g3.strokeStyle='#333';g3.lineWidth=1;for(let i=0;i<=10;i++){const a=Math.PI*.75+i*Math.PI*1.5/10;g3.beginPath();g3.moveTo(q.x+Math.cos(a)*R*.8,q.y+Math.sin(a)*R*.8);g3.lineTo(q.x+Math.cos(a)*R*.95,q.y+Math.sin(a)*R*.95);g3.stroke();}
+ const fr=Math.max(0,Math.min(1,(val-lo)/(hi-lo)));const a=Math.PI*.75+fr*Math.PI*1.5+Math.sin(t3*7)*.012;g3.strokeStyle='#c00';g3.lineWidth=2;g3.beginPath();g3.moveTo(q.x,q.y);g3.lineTo(q.x+Math.cos(a)*R*.78,q.y+Math.sin(a)*R*.78);g3.stroke();
+ g3.fillStyle='#222';g3.font=`bold ${Math.max(8,R*.38)|0}px sans-serif`;g3.textAlign='center';g3.fillText(txt,q.x,q.y+R*.62);g3.textAlign='left';}
+function lvl3(x,z,h,frac,col){const tube=V(x,0,z);solidCyl(tube,add(tube,V(0,h,0)),.22,[40,50,60],{S:10});const f=Math.max(.05,Math.min(.97,frac+Math.sin(t3*.35+x)*.03));solidCyl(add(tube,V(0,.02,0)),add(tube,V(0,h*f,0)),.16,col,{S:8});}
+
+function loop3(){if(c3.offsetParent!==null)scene();requestAnimationFrame(loop3);}
+
+const COL=[{c:1,x:0,z:0,r:2.0},{c:1,x:24,z:-8,r:3.5},{c:1,x:24,z:8,r:3.5},{c:1,x:-18,z:0,r:3.3},{c:1,x:-26,z:-18,r:3},{c:1,x:-34,z:-10,r:3},{c:1,x:30,z:-26,r:3},{c:1,x:38,z:12,r:3},{c:0,x0:1.5,x1:11.5,z0:4.2,z1:7.8},{c:0,x0:12.8,x1:17.5,z0:4.8,z1:7.4},{c:0,x0:12.8,x1:17.5,z0:9.3,z1:11.9}];
+const HS=[
+ {k:'C-101',n:'C-101 Distillation column',x:0,y:9,z:0,rad:7,l:r=>[`Stages: ${r.N} (feed on ${r.fs})`,`Pressure: ${r.sys.Pk.toFixed(1)} kPa`,`Reflux ratio: ${r.R.toFixed(2)}`,`Top: ${(r.T[0]-273.15).toFixed(1)} C   Bottom: ${(r.T[r.N-1]-273.15).toFixed(1)} C`]},
+ {k:'E-102',n:'E-102 Overhead condenser',x:7.5,y:20.8,z:0,rad:9,l:r=>[`Duty: ${(r.Qc/1e6).toFixed(2)} MW`,`Vapor in: ${(r.V[0]*3.6).toFixed(1)} kmol/h`,`Inlet T: ${(r.T[0]-273.15).toFixed(1)} C`]},
+ {k:'V-101',n:'V-101 Reflux drum',x:14,y:10,z:0,rad:7,l:r=>[`Reflux: ${(r.R*r.D*3.6).toFixed(1)} kmol/h`,`Distillate: ${(r.D*3.6).toFixed(1)} kmol/h`,`x_D (${r.names[0]}): ${r.xD[0].toFixed(4)}`]},
+ {k:'P-101A',n:'P-101A Reflux pump',x:15,y:.8,z:6,rad:6,l:r=>[`Flow: ${(r.R*r.D*3.6).toFixed(1)} kmol/h`,`Service: reflux to column top`,`Parallel pump P-101B: stopped`]},
+ {k:'P-101B',n:'P-101B Reflux pump',x:15,y:.8,z:10.5,rad:5,l:r=>[`Status: stopped`]},
+ {k:'E-103',n:'E-103 Kettle reboiler',x:6.5,y:2.2,z:6,rad:8,l:r=>[`Duty: ${(r.Qr/1e6).toFixed(2)} MW`,`Boil-up: ${(r.V[r.N-1]*3.6).toFixed(1)} kmol/h`,`Bottom T: ${(r.T[r.N-1]-273.15).toFixed(1)} C`]},
+ {k:'E-101',n:'E-101 Feed preheater',x:-9,y:9,z:0,rad:7,l:r=>[`Feed: ${(r.F*3.6).toFixed(1)} kmol/h`,`Feed quality q = ${r.q}`,`Enters stage ${r.fs}`]},
+ {k:'TK-100',n:'TK-100 Feed tank',x:-18,y:4,z:0,rad:8,l:r=>[`Feed: ${(r.F*3.6).toFixed(1)} kmol/h`,...r.names.map((n,i)=>`${n}: ${r.z[i].toFixed(3)}`)]},
+ {k:'TK-201',n:'TK-201 Distillate tank',x:24,y:4,z:-8,rad:8,l:r=>[`Distillate: ${(r.D*3.6).toFixed(1)} kmol/h`,...r.names.map((n,i)=>`x ${n}: ${r.xD[i].toFixed(4)}`)]},
+ {k:'TK-202',n:'TK-202 Bottoms tank',x:24,y:4,z:8,rad:8,l:r=>[`Bottoms: ${(r.B*3.6).toFixed(1)} kmol/h`,...r.names.map((n,i)=>`x ${n}: ${r.xB[i].toFixed(4)}`)]},
+ {k:'FV-101',n:'FV-101 Feed valve',x:-14.6,y:1,z:0,rad:5,l:r=>[`Flow: ${(r.F*3.6).toFixed(1)} kmol/h`,`Stem motion is an animation; valve sizing (Cv) is not modeled.`]},
+ {k:'FV-102',n:'FV-102 Reflux valve',x:6.5,y:.8,z:8,rad:5,l:r=>[`Flow: ${(r.R*r.D*3.6).toFixed(1)} kmol/h`,`Stem motion is an animation; valve sizing (Cv) is not modeled.`]},
+ {k:'FV-103',n:'FV-103 Steam valve',x:10,y:10,z:6,rad:5,l:r=>[`Duty: ${(r.Qr/1e6).toFixed(2)} MW`,`Stem motion is an animation; valve sizing (Cv) is not modeled.`]},
+ {k:'FV-104',n:'FV-104 Distillate valve',x:19,y:10,z:6,rad:5,l:r=>[`Flow: ${(r.D*3.6).toFixed(1)} kmol/h`,`Stem motion is an animation; valve sizing (Cv) is not modeled.`]},
+ {k:'FV-105',n:'FV-105 Bottoms valve',x:10,y:.5,z:-3,rad:5,l:r=>[`Flow: ${(r.B*3.6).toFixed(1)} kmol/h`,`Stem motion is an animation; valve sizing (Cv) is not modeled.`]}];
+function card3(h,r,W){const S=S3();const L=h.l(r).map(trl);const nm=trl(h.n);g3.font='bold '+Math.round(14*S)+'px Segoe UI,Arial';let w=Math.max(g3.measureText(nm).width,...L.map(t=>{g3.font=Math.round(13*S)+'px monospace';return g3.measureText(t).width}))+28*S;w=Math.min(w,W-24*S);const hh=(34+L.length*21)*S;const x=W-w-12*S,y=12*S;
+ g3.fillStyle='rgba(8,14,22,.92)';g3.fillRect(x,y,w,hh);g3.strokeStyle='#39ff6a';g3.lineWidth=1.5;g3.strokeRect(x,y,w,hh);g3.fillStyle='#ffd27a';g3.font='bold '+Math.round(14*S)+'px Segoe UI,Arial';g3.fillText(nm,x+12*S,y+22*S);g3.fillStyle='#39ff6a';g3.font=Math.round(13*S)+'px monospace';L.forEach((t,i)=>g3.fillText(t,x+12*S,y+44*S+i*21*S));}
+function stepWalk(){const dt=.016,k=walk.keys;let f=(k.w||k.arrowup?1:0)-(k.s||k.arrowdown?1:0)-walk.jy,s=(k.d?1:0)-(k.a?1:0)+walk.jx;
+ if(k.arrowleft)walk.yaw+=dt*1.6;if(k.arrowright)walk.yaw-=dt*1.6;const sp=(k.shift?7:3.6)*dt;const fx=Math.sin(walk.yaw),fz=Math.cos(walk.yaw),rx=-Math.cos(walk.yaw),rz=Math.sin(walk.yaw);
+ let nx=walk.x+(fx*f+rx*s)*sp,nz=walk.z+(fz*f+rz*s)*sp;
+ for(const o of COL){if(o.c){const dx=nx-o.x,dz=nz-o.z,d=Math.hypot(dx,dz),m=o.r+.4;if(d<m){nx=o.x+dx/d*m;nz=o.z+dz/d*m;}}
+  else if(nx>o.x0-.4&&nx<o.x1+.4&&nz>o.z0-.4&&nz<o.z1+.4){const dl=[nx-(o.x0-.4),(o.x1+.4)-nx,nz-(o.z0-.4),(o.z1+.4)-nz];const m=Math.min(...dl);if(m===dl[0])nx=o.x0-.4;else if(m===dl[1])nx=o.x1+.4;else if(m===dl[2])nz=o.z0-.4;else nz=o.z1+.4;}}
+ walk.x=Math.max(-55,Math.min(55,nx));walk.z=Math.max(-55,Math.min(55,nz));}
+function joyC(){const S=S3();return{x:100*S,y:c3.height-100*S,r:58*S};}
+function hud3(W,H){const r=state.res,S=S3();g3.fillStyle='rgba(255,255,255,.9)';g3.fillRect(W/2-1,H/2-9*S,2,18*S);g3.fillRect(W/2-9*S,H/2-1,18*S,2);
+ g3.fillStyle='rgba(8,14,22,.8)';g3.fillRect(10*S,10*S,Math.min(W-20*S,330*S),46*S);g3.fillStyle='#39ff6a';g3.font='bold '+Math.round(13*S)+'px Segoe UI,Arial';g3.fillText(T('WALK MODE')+'  |  '+T(r?'simulation loaded':'run the simulation'),18*S,30*S);g3.fillStyle='#cfe0f0';g3.font=Math.round(11*S)+'px Segoe UI,Arial';g3.fillText(T('W A S D / joystick | drag to look | Shift = run'),18*S,48*S);
+ const mx=10*S,my=62*S,mw=130*S,mh=115*S,sx=mw/110,sz=mh/100;const X=x=>mx+(x+55)*sx,Z=z=>my+(z+50)*sz;g3.fillStyle='rgba(8,14,22,.75)';g3.fillRect(mx,my,mw,mh);g3.strokeStyle='#345';g3.strokeRect(mx,my,mw,mh);
+ g3.fillStyle='#8aa';COL.forEach(o=>{if(o.c){g3.beginPath();g3.arc(X(o.x),Z(o.z),o.r*sx,0,7);g3.fill();}else g3.fillRect(X(o.x0),Z(o.z0),(o.x1-o.x0)*sx,(o.z1-o.z0)*sz);});
+ g3.fillStyle='#ffb300';g3.beginPath();g3.arc(X(walk.x),Z(walk.z),4*S,0,7);g3.fill();g3.strokeStyle='#ffb300';g3.beginPath();g3.moveTo(X(walk.x),Z(walk.z));g3.lineTo(X(walk.x)+Math.sin(walk.yaw)*14*S,Z(walk.z)+Math.cos(walk.yaw)*14*S);g3.stroke();
+ let best=null,bd=1e9;HS.forEach(h=>{const d=Math.hypot(h.x-walk.x,h.z-walk.z);const dir=nor(V(h.x-walk.x,0,h.z-walk.z));const fw=nor(V(FW.x,0,FW.z));if(d<h.rad&&dot(dir,fw)>.35&&d<bd){bd=d;best=h;}});
+ if(best&&r)card3(best,r,W);
+ else if(!best){const bw=Math.min(W-20*S,360*S);g3.fillStyle='rgba(8,14,22,.7)';g3.fillRect(W/2-bw/2,H-40*S,bw,28*S);g3.fillStyle='#cfe0f0';g3.font=Math.round(12*S)+'px Segoe UI,Arial';g3.textAlign='center';g3.fillText(T('Walk near equipment and face it to inspect'),W/2,H-21*S);g3.textAlign='left';}
+ const jc=joyC();g3.strokeStyle='rgba(255,255,255,.5)';g3.lineWidth=2;g3.fillStyle='rgba(255,255,255,.12)';g3.beginPath();g3.arc(jc.x,jc.y,jc.r,0,7);g3.fill();g3.stroke();g3.fillStyle='rgba(255,255,255,.55)';g3.beginPath();g3.arc(jc.x+walk.jx*jc.r*.7,jc.y+walk.jy*jc.r*.7,jc.r*.4,0,7);g3.fill();}
+const ptrs={};
+function cpos(e){const b=c3.getBoundingClientRect();return{x:(e.clientX-b.left)*c3.width/b.width,y:(e.clientY-b.top)*c3.height/b.height};}
+c3.onpointerdown=e=>{const p=cpos(e);c3.setPointerCapture(e.pointerId);cam.auto=false;
+ const jc=joyC();if(walk.on&&Math.hypot(p.x-jc.x,p.y-jc.y)<jc.r*1.4)ptrs[e.pointerId]={t:'joy'};else ptrs[e.pointerId]={t:'look',x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,moved:false};};
+c3.onpointermove=e=>{const o=ptrs[e.pointerId];if(!o)return;
+ if(o.t==='joy'){const p=cpos(e),jc=joyC();let dx=(p.x-jc.x)/(jc.r*.8),dy=(p.y-jc.y)/(jc.r*.8);const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m;}walk.jx=dx;walk.jy=dy;}
+ else{const dx=e.clientX-o.x,dy=e.clientY-o.y;o.x=e.clientX;o.y=e.clientY;if(Math.hypot(e.clientX-o.x0,e.clientY-o.y0)>6)o.moved=true;
+  if(walk.on){walk.yaw-=dx*.005;walk.pitch=Math.max(-1.2,Math.min(1.2,walk.pitch-dy*.004));}
+  else{cam.az-=dx*.008;cam.el=Math.max(.02,Math.min(1.3,cam.el+dy*.006));}}};
+const endp=e=>{const o=ptrs[e.pointerId];if(o&&o.t==='joy'){walk.jx=0;walk.jy=0;}if(o&&o.t==='look'&&!o.moved&&!walk.on)pick3(cpos(e));delete ptrs[e.pointerId];};
+function pick3(p){const S=S3();let best=null,bd=60*S;HS.forEach(h=>{const q=prj(V(h.x,h.y,h.z));if(q.bad)return;const d=Math.hypot(q.x-p.x,q.y-p.y);if(d<bd){bd=d;best=h.k;}});sel3=best===sel3?null:best;}c3.onpointerup=endp;c3.onpointercancel=endp;
+window.addEventListener('keydown',e=>{if(!walk.on)return;const k=e.key.toLowerCase();walk.keys[k]=true;if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)&&c3.offsetParent!==null)e.preventDefault();if(k==='arrowleft'){walk.keys.a=false;}});
+window.addEventListener('keyup',e=>{walk.keys[e.key.toLowerCase()]=false;});
+function setMode(w){sel3=null;walk.on=w;if(w){walk.x=-9;walk.z=15;walk.yaw=Math.atan2(9,-15);walk.pitch=0;cam.auto=false;}else cam.auto=true;$('b3walk').classList.toggle('o',w);$('b3orb').classList.toggle('o',!w);}
+c3.onwheel=e=>{e.preventDefault();cam.dist=Math.max(18,Math.min(90,cam.dist*(1+e.deltaY*.001)));};
+c3.ondblclick=()=>{if(!walk.on)cam.auto=true;};$('b3walk').onclick=()=>setMode(true);$('b3orb').onclick=()=>setMode(false);setMode(false);
+requestAnimationFrame(loop3);
+if("serviceWorker" in navigator&&/^https?:/.test(location.protocol)&&!window.Capacitor){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));}
+</script></body></html>
