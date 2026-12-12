@@ -1,10 +1,11 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="author" content="المهندس محمد عبدالله الصالح">
 <meta name="theme-color" content="#0F3D6B">
+<link rel="icon" type="image/svg+xml" href="logo.svg">
 <title>Equilibrium-Stage Distillation Simulator</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:#0b1118;color:#dbe6f0}
-header{padding:10px 18px;background:linear-gradient(90deg,#10253b,#1b3a5c);border-bottom:2px solid #e3b40f;display:flex;justify-content:space-between;align-items:center}
+header{padding:10px 18px;background:linear-gradient(90deg,#10253b,#1b3a5c);border-bottom:2px solid #e3b40f;display:flex;justify-content:space-between;align-items:center;gap:14px}.brand{display:flex;align-items:center;gap:14px;min-width:0}.brand-logo{width:112px;height:58px;object-fit:contain;flex:none;background:#fff;border-radius:7px;padding:3px}.brand-copy{min-width:0}
 h1{font-size:18px;margin:0}small{color:#9fb3c8}
 .wrap{display:flex;gap:12px;padding:12px}.side{width:310px;flex:none;background:#111c28;border:1px solid #243649;border-radius:8px;padding:12px}
 .main{flex:1;min-width:0}.side h3{margin:10px 0 6px;font-size:13px;color:#e3b40f;text-transform:uppercase;letter-spacing:.5px}
@@ -18,11 +19,11 @@ table{border-collapse:collapse;width:100%;font-size:12.5px;margin:8px 0}td,th{bo
 #kpi{font-family:monospace;font-size:12px;background:#050a05;color:#39ff6a;padding:8px;border-radius:6px;margin:8px 0}.g{color:#39ff6a}.rd{color:#ff5252}
 #log{font-size:12px;color:#e3b40f;margin-top:6px;min-height:16px}a{color:#6cb6ff}li{margin:5px 0;font-size:13px}.warn{background:#2a2108;border:1px solid #6b5412;padding:8px;border-radius:6px;font-size:12.5px;margin:8px 0}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}@media(max-width:1000px){.wrap{flex-direction:column}.side{width:auto}.grid3{grid-template-columns:1fr}}
-input[type=checkbox]{width:auto;flex:none}.cr{flex-wrap:nowrap}.cr span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}@media(max-width:700px){.cr input[type=number]{width:74px}.tab{padding:7px 9px;font-size:12px}header{flex-direction:column;align-items:flex-start;gap:4px}.row label{width:105px}}
+input[type=checkbox]{width:auto;flex:none}.cr{flex-wrap:nowrap}.cr span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}@media(max-width:700px){.cr input[type=number]{width:74px}.tab{padding:7px 9px;font-size:12px}header{flex-direction:column;align-items:flex-start;gap:8px}.brand-logo{width:92px;height:50px}.row label{width:105px}}
 [dir=rtl] canvas,[dir=rtl] input[type=number],[dir=rtl] table#vt{direction:ltr}[dir=rtl] input[type=number]{text-align:left}#kpi{unicode-bidi:plaintext}#lang{background:#e3b40f;color:#111}[dir=rtl] .tab{font-size:13px}body{font-family:Segoe UI,Tahoma,Arial,sans-serif}
 [lang=ar] .l-en{display:none}[lang=en] .l-ar{display:none}.pre{background:#2d4a2d}.pre:hover{background:#3d6a3d}
 </style></head><body>
-<header><div><h1>Equilibrium-Stage Distillation Simulator &mdash; Petrochemical Engineering</h1><small>PR EOS for K-values; simplified enthalpy &bull; MESH equations &bull; FUG shortcut &bull; DCS-style plant view</small></div><div><small>Student project &bull; steady-state, equilibrium stages</small> <button id="lang">EN</button></div></header>
+<header><div class="brand"><img class="brand-logo" src="logo.svg" alt="Distill logo"><div class="brand-copy"><h1>Distill — Equilibrium-Stage Distillation Simulator</h1><small>Petrochemical Engineering &bull; PR EOS &bull; MESH &bull; FUG</small></div></div><div><small>Student project &bull; steady-state, equilibrium stages</small> <button id="lang">EN</button></div></header>
 <div id="credit" style="margin:6px 12px 0;padding:6px 12px;background:#10253b;border:1px solid #243649;border-radius:6px;font-size:13.5px;color:#e3b40f;font-weight:600" data-ar="إعداد: المهندس محمد عبدالله الصالح">Prepared by: المهندس محمد عبدالله الصالح</div>
 <div class="warn" style="margin:8px 12px 0" data-ar="أداة تعليمية لاستكشاف التقطير بالمراحل المتزنة؛ غير مخصصة للتصميم أو قرارات المصانع.">Educational tool for exploring equilibrium-stage distillation; not for design or plant decisions.</div>
 <div class="wrap"><div class="side">
