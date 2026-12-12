@@ -27,13 +27,14 @@ jobs:
       - name: Generate Distill launcher icons
         run: |
           sudo apt-get update
-          sudo apt-get install -y imagemagick
+          sudo apt-get install -y librsvg2-bin
           for spec in "mdpi 48" "hdpi 72" "xhdpi 96" "xxhdpi 144" "xxxhdpi 192"; do
             set -- $spec
             density=$1
             size=$2
             mkdir -p "android/app/src/main/res/mipmap-$density"
-            convert resources/icon.svg -background white -alpha remove -resize "${size}x${size}" "android/app/src/main/res/mipmap-$density/ic_launcher.png"
+            rsvg-convert -w "$size" -h "$size" resources/icon.svg > "android/app/src/main/res/mipmap-$density/ic_launcher.png"
+            cp "android/app/src/main/res/mipmap-$density/ic_launcher.png" "android/app/src/main/res/mipmap-$density/ic_launcher_round.png"
           done
       - name: Sync web app
         run: npx cap sync android
