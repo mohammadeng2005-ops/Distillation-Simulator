@@ -1,0 +1,6 @@
+{
+  "appId": "com.mohammadeng2005.distillationsimulator",
+  "appName": "Distillation Simulator",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
