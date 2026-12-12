@@ -47,10 +47,13 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
           p = Path("android/app/build.gradle")
           s = p.read_text()
-          s = s.replace("versionCode 1", "versionCode ${{ github.run_number }}")
-          s = s.replace('versionName "1.0"', 'versionName "1.0.${{ github.run_number }}"')
+          s, c1 = re.subn(r"versionCode\\s+\\d+", "versionCode ${{ github.run_number }}", s, count=1)
+          s, c2 = re.subn(r"""versionName\\s+['"]1\\.0['"]""", 'versionName "1.0.${{ github.run_number }}"', s, count=1)
+          if c1 != 1 or c2 != 1:
+              raise SystemExit("Could not set Android versionCode/versionName")
           p.write_text(s)
           PY
       - name: Configure persistent release signing
