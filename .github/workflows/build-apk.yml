@@ -59,6 +59,7 @@ jobs:
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/distill-release.jks
           python3 - <<'PY'
           from pathlib import Path
+          import re
           p = Path("android/app/build.gradle")
           s = p.read_text()
           marker = "    buildTypes {"
@@ -74,7 +75,9 @@ jobs:
           if marker not in s:
               raise SystemExit("Could not find Android buildTypes block")
           s = s.replace(marker, signing + marker, 1)
-          s = s.replace("release {", "release {\n            signingConfig signingConfigs.release", 1)
+          s, count = re.subn(r"(buildTypes\s*\{\s*release\s*\{)", r"\1\n            signingConfig signingConfigs.release", s, count=1)
+          if count != 1:
+              raise SystemExit("Could not find release buildType block")
           p.write_text(s)
           PY
       - name: Build signed release APK
